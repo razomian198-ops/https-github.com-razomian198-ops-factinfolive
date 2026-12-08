@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { createServer as createViteServer } from 'vite';
 import { newsService } from './server/services/newsService.ts';
+import { CATEGORIES, resolveCategoryId } from './src/data/categories.ts';
 import { sportsService } from './server/services/sportsService.ts';
 import { aiService } from './server/services/aiService.ts';
 import { statusService } from './server/services/statusService.ts';
@@ -144,36 +145,23 @@ Sitemap: ${baseUrl}/sitemap.xml
   app.get('/sitemap.xml', async (_req: Request, res: Response) => {
     res.type('application/xml');
     const baseUrl = process.env.APP_URL || 'https://factinfolive.org';
-    const categories = [
-      '',
-      'latest-news',
-      'blogs',
-      'quick-summaries',
-      'deep-explainers',
-      'research-studies',
-      'sports-analysis',
-      'opinion-editorial',
-      'fact-checks',
-      'guides-faqs',
-      'breaking-news',
-      'world',
-      'politics-government',
-      'elections-public-policy',
-      'business-economy',
-      'finance-markets',
-      'technology-ai',
-      'science-space',
-      'health-medicine',
-      'environment-climate',
-      'live-sports',
-      'football',
-      'cricket',
-      'basketball',
-      'tennis',
-      'formula-1',
-      'trending',
-      'about-editorial-policy',
+    // Editorial channels are always available; wire categories are advertised only when they currently have
+    // real stories (so the sitemap never lists permanently empty pages). If every feed is down, list them all.
+    const editorialSlugs = [
+      'latest-news', 'blogs', 'quick-summaries', 'deep-explainers', 'research-studies',
+      'sports-analysis', 'opinion-editorial', 'fact-checks', 'guides-faqs',
     ];
+    let counts: Record<string, number> = {};
+    try {
+      counts = await newsService.getCategoryCounts();
+    } catch {
+      counts = {};
+    }
+    const anyData = (counts.home || 0) > 0;
+    const wireSlugs = CATEGORIES.filter(
+      (c) => !['home', 'explainers', 'fact-checks'].includes(c.id) && (!anyData || c.id === 'about' || (counts[c.id] || 0) > 0)
+    ).map((c) => c.slug);
+    const categories = ['', ...editorialSlugs, ...wireSlugs];
 
     const { items: publishedArticles } = editorialStore.getArticles({ status: 'published', limit: 200 });
 
@@ -220,14 +208,16 @@ ${publishedArticles
   app.get('/api/news', async (req: Request, res: Response) => {
     try {
       const category = (req.query.category as string) || '';
-      const page = parseInt((req.query.page as string) || '1', 10);
-      const limit = parseInt((req.query.limit as string) || '20', 10);
+      const page = Math.max(1, parseInt((req.query.page as string) || '1', 10) || 1);
+      const limit = Math.min(100, Math.max(1, parseInt((req.query.limit as string) || '20', 10) || 20));
 
       const items = await newsService.getNewsByCategory(category);
+      const resolvedCategory = category ? (category === 'all' ? 'home' : resolveCategoryId(category)) : 'home';
       const startIndex = (page - 1) * limit;
       const paginated = items.slice(startIndex, startIndex + limit);
 
       res.json({
+        category: resolvedCategory,
         total: items.length,
         page,
         limit,
@@ -237,6 +227,21 @@ ${publishedArticles
     } catch (err: any) {
       res.status(500).json({ error: 'Failed to retrieve news items', details: err.message });
     }
+  });
+
+  // Real per-category article counts (used to hide permanently empty departments in navigation)
+  app.get('/api/news/categories', async (_req: Request, res: Response) => {
+    try {
+      res.json({ counts: await newsService.getCategoryCounts(), updatedAt: new Date().toISOString() });
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to compute category counts', details: err.message });
+    }
+  });
+
+  // Live feed health (which RSS/API sources answered, how many items, errors)
+  app.get('/api/news/feeds', async (_req: Request, res: Response) => {
+    await newsService.getAllNews();
+    res.json(newsService.getFeedHealth());
   });
 
   app.get('/api/news/breaking', async (_req: Request, res: Response) => {

@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "reset-admin": "tsx server/scripts/reset-admin.ts"
+    "reset-admin": "tsx server/scripts/reset-admin.ts",
+    "check-feeds": "tsx server/scripts/check-feeds.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
