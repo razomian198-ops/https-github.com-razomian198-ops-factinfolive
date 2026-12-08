@@ -1,4 +1,5 @@
 import { categoryLabel } from '../data/categories.ts';
+import { useDialogProps } from '../hooks/useDialog.ts';
 import React, { useState, useEffect } from 'react';
 import { Search, X, Loader2, ArrowRight, Newspaper, Trophy } from 'lucide-react';
 import { NewsItem, SportsFixture } from '../../server/services/types.ts';
@@ -59,17 +60,18 @@ export const SearchModal: React.FC<SearchModalProps> = ({
     }
   };
 
+  const dialogProps = useDialogProps(isOpen, onClose, 'Search');
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-slate-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto">
+    <div {...dialogProps} className="fixed inset-0 z-50 outline-none flex items-start justify-center p-4 sm:p-6 bg-slate-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto">
       <div
         className="bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl relative mt-12 sm:mt-20"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input Bar */}
         <div className="p-4 sm:p-5 border-b border-stone-200 dark:border-slate-800 flex items-center gap-3">
-          <Search className="w-5 h-5 text-slate-400 shrink-0" />
+          <Search className="w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0" />
           <input
             type="text"
             autoFocus
@@ -84,7 +86,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           {loading && <Loader2 className="w-5 h-5 animate-spin text-blue-500 shrink-0" />}
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-stone-200 rounded-md transition-colors"
+            className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-stone-200 rounded-md transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -98,7 +100,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                 {/* News matches */}
                 {newsResults.length > 0 && (
                   <div>
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-1.5">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
                       <Newspaper className="w-3.5 h-3.5" />
                       <span>News & Research Dispatches ({newsResults.length})</span>
                     </h3>
@@ -124,7 +126,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                               {item.title}
                             </h4>
                           </div>
-                          <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-500 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+                          <ArrowRight className="w-4 h-4 text-slate-500 dark:text-slate-400 group-hover:text-blue-500 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
                         </div>
                       ))}
                     </div>
@@ -134,7 +136,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                 {/* Sports matches */}
                 {sportsResults.length > 0 && (
                   <div>
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-1.5">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
                       <Trophy className="w-3.5 h-3.5" />
                       <span>Sports & Fixtures ({sportsResults.length})</span>
                     </h3>
@@ -152,7 +154,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                             {s.homeTeam.name} {s.homeTeam.score !== undefined ? `(${s.homeTeam.score})` : ''} vs{' '}
                             {s.awayTeam.name} {s.awayTeam.score !== undefined ? `(${s.awayTeam.score})` : ''}
                           </div>
-                          <div className="text-[11px] text-slate-400 mt-1">{s.competition}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{s.competition}</div>
                         </div>
                       ))}
                     </div>
@@ -161,7 +163,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               </div>
             ) : (
               <div className="text-center py-10">
-                <Search className="w-8 h-8 text-slate-400 mx-auto mb-2 opacity-50" />
+                <Search className="w-8 h-8 text-slate-500 dark:text-slate-400 mx-auto mb-2 opacity-50" />
                 <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200">{t.noData}</h4>
                 <p className="text-xs text-slate-500 mt-1">
                   No verified records match &ldquo;{query}&rdquo;. Try another term.

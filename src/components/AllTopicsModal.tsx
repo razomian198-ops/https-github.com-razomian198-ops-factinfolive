@@ -1,6 +1,8 @@
+import { useDialogProps } from '../hooks/useDialog.ts';
 import React, { useEffect, useState } from 'react';
 import { X, ArrowRight, Grid, Trophy, Atom, Globe, Shield } from 'lucide-react';
-import { CATEGORIES } from '../data/categories.ts';
+import { CATEGORIES, CATEGORY_GROUPS } from '../data/categories.ts';
+import { useCategoryCounts, isCategoryHidden } from '../hooks/useCategoryCounts.ts';
 import { SupportedLanguage, TRANSLATIONS } from '../i18n/translations.ts';
 
 interface AllTopicsModalProps {
@@ -17,22 +19,7 @@ export const AllTopicsModal: React.FC<AllTopicsModalProps> = ({
   onSelectCategory,
 }) => {
   const t = TRANSLATIONS[currentLanguage];
-  const [counts, setCounts] = useState<Record<string, number> | null>(null);
-
-  // Real per-category article counts, so we don't advertise departments that have no stories at all.
-  useEffect(() => {
-    if (!isOpen) return;
-    let alive = true;
-    fetch('/api/news/categories')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (alive && d?.counts && (d.counts.home || 0) > 0) setCounts(d.counts);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [isOpen]);
+  const counts = useCategoryCounts(isOpen);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -42,18 +29,16 @@ export const AllTopicsModal: React.FC<AllTopicsModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  const dialogProps = useDialogProps(isOpen, onClose, 'All topics');
   if (!isOpen) return null;
 
-  const groups = [
-    { id: 'news', label: 'Global News & Geopolitics', icon: Globe },
-    { id: 'sports', label: 'Live Sports & Leagues', icon: Trophy },
-    { id: 'science', label: 'Science, Space & Health', icon: Atom },
-    { id: 'society', label: 'Society & Culture', icon: Grid },
-    { id: 'special', label: 'Special Intelligence & Verification', icon: Shield },
-  ];
+  const groupIcons: Record<string, React.ComponentType<{ className?: string }>> = {
+    news: Globe, sports: Trophy, science: Atom, society: Grid, special: Shield,
+  };
+  const groups = CATEGORY_GROUPS.map((g) => ({ ...g, icon: groupIcons[g.id] }));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto">
+    <div {...dialogProps} className="fixed inset-0 z-50 outline-none flex items-center justify-center p-4 sm:p-6 bg-slate-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto">
       <div
         className="bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-2xl w-full max-w-4xl overflow-hidden shadow-2xl relative my-8"
         onClick={(e) => e.stopPropagation()}
@@ -69,7 +54,7 @@ export const AllTopicsModal: React.FC<AllTopicsModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-stone-200 rounded-md transition-colors"
+            className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-stone-200 rounded-md transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -77,12 +62,7 @@ export const AllTopicsModal: React.FC<AllTopicsModalProps> = ({
 
         <div className="p-6 max-h-[75vh] overflow-y-auto space-y-8">
           {groups.map((group) => {
-            const items = CATEGORIES.filter(
-              (c) =>
-                c.group === group.id &&
-                // hide wire departments that currently have no stories (sports keep fixtures, special/editorial stay)
-                !(counts && ['news', 'science', 'society'].includes(c.group) && !['home', 'explainers', 'about'].includes(c.id) && (counts[c.id] ?? 0) === 0)
-            );
+            const items = CATEGORIES.filter((c) => c.group === group.id && !isCategoryHidden(c.id, c.group, counts));
             const Icon = group.icon;
 
             return (
@@ -105,14 +85,14 @@ export const AllTopicsModal: React.FC<AllTopicsModalProps> = ({
                         <span className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-stone-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 block transition-colors">
                           {cat.name}
                           {counts && counts[cat.id] > 0 && !['home', 'about', 'explainers'].includes(cat.id) && (
-                            <span className="ml-1.5 text-[10px] font-normal text-slate-400">{counts[cat.id]}</span>
+                            <span className="ml-1.5 text-[11px] font-normal text-slate-500 dark:text-slate-400">{counts[cat.id]}</span>
                           )}
                         </span>
                         <span className="text-[11px] text-slate-500 line-clamp-2 mt-1 leading-normal">
                           {cat.description}
                         </span>
                       </div>
-                      <div className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold flex items-center gap-1 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold flex items-center gap-1 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
                         <span>Open Category</span>
                         <ArrowRight className="w-3 h-3" />
                       </div>

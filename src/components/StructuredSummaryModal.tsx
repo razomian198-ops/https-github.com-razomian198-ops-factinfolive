@@ -1,3 +1,4 @@
+import { useDialogProps } from '../hooks/useDialog.ts';
 import React, { useEffect, useState } from 'react';
 import {
   X,
@@ -62,6 +63,7 @@ export const StructuredSummaryModal: React.FC<StructuredSummaryModalProps> = ({
       });
   }, [story]);
 
+  const dialogProps = useDialogProps(!!story, onClose, '30-second summary');
   if (!story) return null;
 
   const handleCopy = () => {
@@ -71,7 +73,7 @@ export const StructuredSummaryModal: React.FC<StructuredSummaryModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/75 backdrop-blur-sm animate-fade-in overflow-y-auto">
+    <div {...dialogProps} className="fixed inset-0 z-50 outline-none flex items-center justify-center p-4 sm:p-6 bg-slate-950/75 backdrop-blur-sm animate-fade-in overflow-y-auto">
       <div
         className="bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-2xl w-full max-w-3xl overflow-hidden shadow-2xl relative my-8"
         onClick={(e) => e.stopPropagation()}
@@ -122,7 +124,7 @@ export const StructuredSummaryModal: React.FC<StructuredSummaryModalProps> = ({
             <>
               {/* 1. Original Headline */}
               <div className="border-b border-stone-200 dark:border-slate-800 pb-4">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-blue-600 dark:text-blue-400">
+                <span className="text-[11px] uppercase font-bold tracking-wider text-blue-600 dark:text-blue-400">
                   Point 01 · Original Headline
                 </span>
                 <h1 className="text-xl sm:text-2xl font-bold font-editorial text-slate-950 dark:text-white mt-1 leading-snug">
@@ -137,7 +139,7 @@ export const StructuredSummaryModal: React.FC<StructuredSummaryModalProps> = ({
 
               {/* 2. Concise 30-Second Summary */}
               <div className="p-4 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-blue-800 dark:text-blue-300 block mb-1">
+                <span className="text-[11px] uppercase font-bold tracking-wider text-blue-800 dark:text-blue-300 block mb-1">
                   Point 02 · 30-Second Summary
                 </span>
                 <p className="text-sm font-medium text-slate-900 dark:text-blue-100 leading-relaxed font-sans">
@@ -147,7 +149,7 @@ export const StructuredSummaryModal: React.FC<StructuredSummaryModalProps> = ({
 
               {/* 3. Five Key Takeaways */}
               <div>
-                <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 block mb-2">
+                <span className="text-[11px] uppercase font-bold tracking-wider text-slate-500 block mb-2">
                   Point 03 · {t.keyTakeawaysTitle}
                 </span>
                 <div className="space-y-2">
@@ -166,7 +168,7 @@ export const StructuredSummaryModal: React.FC<StructuredSummaryModalProps> = ({
               {/* 4 & 5. What Happened & Why It Matters */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-4 rounded-xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-950">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 block mb-1">
+                  <span className="text-[11px] uppercase font-bold tracking-wider text-slate-500 block mb-1">
                     Point 04 · {t.whatHappenedTitle}
                   </span>
                   <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-sans">
@@ -174,7 +176,7 @@ export const StructuredSummaryModal: React.FC<StructuredSummaryModalProps> = ({
                   </p>
                 </div>
                 <div className="p-4 rounded-xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-950">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 block mb-1">
+                  <span className="text-[11px] uppercase font-bold tracking-wider text-slate-500 block mb-1">
                     Point 05 · {t.whyItMattersTitle}
                   </span>
                   <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-sans">
@@ -185,7 +187,7 @@ export const StructuredSummaryModal: React.FC<StructuredSummaryModalProps> = ({
 
               {/* 6. Confirmed vs. What Remains Uncertain */}
               <div className="border border-stone-200 dark:border-slate-800 rounded-xl p-4 bg-stone-50/50 dark:bg-slate-950/40 space-y-3">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 block">
+                <span className="text-[11px] uppercase font-bold tracking-wider text-slate-500 block">
                   Point 06 · {t.confirmedUncertainTitle}
                 </span>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
@@ -214,19 +216,19 @@ export const StructuredSummaryModal: React.FC<StructuredSummaryModalProps> = ({
 
               {/* 7. Relevant Dates, Locations, and Context */}
               <div className="p-4 rounded-xl border border-stone-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 space-y-2">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 block">
+                <span className="text-[11px] uppercase font-bold tracking-wider text-slate-500 block">
                   Point 07 · Timeline & Geopolitical Context
                 </span>
                 <div className="flex flex-wrap items-center gap-4 text-[11px] font-tabular">
                   {summary.context.dates.length > 0 && (
                     <div className="flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                      <Calendar className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                       <span>{summary.context.dates.join(' · ')}</span>
                     </div>
                   )}
                   {summary.context.locations.length > 0 && (
                     <div className="flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                      <MapPin className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                       <span>{summary.context.locations.join(' · ')}</span>
                     </div>
                   )}
@@ -240,13 +242,13 @@ export const StructuredSummaryModal: React.FC<StructuredSummaryModalProps> = ({
               <div className="p-4 rounded-xl bg-stone-100 dark:bg-slate-950 border border-stone-200 dark:border-slate-800 space-y-3 text-xs">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div>
-                    <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 block">
+                    <span className="text-[11px] uppercase font-bold tracking-wider text-slate-500 block">
                       Point 08 & 10 · Original Publisher & Timestamps
                     </span>
                     <span className="font-semibold text-slate-900 dark:text-white">
                       {summary.originalSource.publisher}
                     </span>{' '}
-                    <span className="text-slate-400 font-tabular">
+                    <span className="text-slate-500 dark:text-slate-400 font-tabular">
                       (Sourced: {new Date(summary.timestamps.publishedAt).toLocaleDateString()})
                     </span>
                   </div>
@@ -263,7 +265,7 @@ export const StructuredSummaryModal: React.FC<StructuredSummaryModalProps> = ({
 
                 {summary.relatedCoverage.length > 0 && (
                   <div className="pt-2 border-t border-stone-200 dark:border-slate-800">
-                    <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 block mb-1">
+                    <span className="text-[11px] uppercase font-bold tracking-wider text-slate-500 block mb-1">
                       Point 09 · Related Cross-Publisher Coverage
                     </span>
                     <div className="space-y-1">

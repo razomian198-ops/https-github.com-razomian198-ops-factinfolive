@@ -62,42 +62,42 @@ export const Footer: React.FC<FooterProps> = ({
             </h4>
             <ul className="space-y-1.5">
               <li>
-                <button onClick={() => onSelectCategory('latest-news')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                <button onClick={() => onSelectCategory('latest-news')} className="inline-flex items-center min-h-11 hover:text-slate-900 dark:hover:text-white hover:underline cursor-pointer">
                   Latest News Wire
                 </button>
               </li>
               <li>
-                <button onClick={() => onSelectCategory('blogs')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                <button onClick={() => onSelectCategory('blogs')} className="inline-flex items-center min-h-11 hover:text-slate-900 dark:hover:text-white hover:underline cursor-pointer">
                   Blogs &amp; Monographs
                 </button>
               </li>
               <li>
-                <button onClick={() => onSelectCategory('quick-summaries')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                <button onClick={() => onSelectCategory('quick-summaries')} className="inline-flex items-center min-h-11 hover:text-slate-900 dark:hover:text-white hover:underline cursor-pointer">
                   30s Quick Summaries
                 </button>
               </li>
               <li>
-                <button onClick={() => onSelectCategory('deep-explainers')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                <button onClick={() => onSelectCategory('deep-explainers')} className="inline-flex items-center min-h-11 hover:text-slate-900 dark:hover:text-white hover:underline cursor-pointer">
                   Deep Explainers
                 </button>
               </li>
               <li>
-                <button onClick={() => onSelectCategory('research-studies')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                <button onClick={() => onSelectCategory('research-studies')} className="inline-flex items-center min-h-11 hover:text-slate-900 dark:hover:text-white hover:underline cursor-pointer">
                   Research &amp; Studies
                 </button>
               </li>
               <li>
-                <button onClick={() => onSelectCategory('sports-analysis')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                <button onClick={() => onSelectCategory('sports-analysis')} className="inline-flex items-center min-h-11 hover:text-slate-900 dark:hover:text-white hover:underline cursor-pointer">
                   Sports Tactical Analysis
                 </button>
               </li>
               <li>
-                <button onClick={() => onSelectCategory('fact-checks')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                <button onClick={() => onSelectCategory('fact-checks')} className="inline-flex items-center min-h-11 hover:text-slate-900 dark:hover:text-white hover:underline cursor-pointer">
                   Fact Checks &amp; Audits
                 </button>
               </li>
               <li>
-                <button onClick={() => onSelectCategory('guides-faqs')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                <button onClick={() => onSelectCategory('guides-faqs')} className="inline-flex items-center min-h-11 hover:text-slate-900 dark:hover:text-white hover:underline cursor-pointer">
                   Guides &amp; FAQs
                 </button>
               </li>
@@ -111,17 +111,17 @@ export const Footer: React.FC<FooterProps> = ({
             </h4>
             <ul className="space-y-1.5">
               <li>
-                <button onClick={() => onSelectCategory('sports')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                <button onClick={() => onSelectCategory('sports')} className="inline-flex items-center min-h-11 hover:text-slate-900 dark:hover:text-white hover:underline cursor-pointer">
                   Live Sports Center
                 </button>
               </li>
               <li>
-                <button onClick={() => onSelectCategory('science')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                <button onClick={() => onSelectCategory('science')} className="inline-flex items-center min-h-11 hover:text-slate-900 dark:hover:text-white hover:underline cursor-pointer">
                   Astrophysics &amp; Space Lab
                 </button>
               </li>
               <li>
-                <button onClick={() => onSelectCategory('health')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                <button onClick={() => onSelectCategory('health')} className="inline-flex items-center min-h-11 hover:text-slate-900 dark:hover:text-white hover:underline cursor-pointer">
                   Health &amp; Clinical Trials
                 </button>
               </li>
@@ -153,7 +153,7 @@ export const Footer: React.FC<FooterProps> = ({
             </h4>
             <ul className="space-y-1.5">
               <li>
-                <button onClick={() => onSelectCategory('about')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                <button onClick={() => onSelectCategory('about')} className="inline-flex items-center min-h-11 hover:text-slate-900 dark:hover:text-white hover:underline cursor-pointer">
                   Editorial Independence Policy
                 </button>
               </li>
@@ -172,7 +172,7 @@ export const Footer: React.FC<FooterProps> = ({
                 <li>
                   <button
                     onClick={onOpenSponsorshipModal}
-                    className="hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                    className="inline-flex items-center min-h-11 hover:text-slate-900 dark:hover:text-white hover:underline cursor-pointer"
                   >
                     Ethical Sponsorship Inquiries
                   </button>
@@ -198,7 +198,7 @@ export const Footer: React.FC<FooterProps> = ({
             </button>
             <span aria-hidden="true">·</span>
             <button onClick={() => onSelectCategory('all-topics')} className="hover:underline cursor-pointer">
-              All 42 Topics
+              All Topics
             </button>
             <span aria-hidden="true">·</span>
             <button onClick={onOpenStatusModal} className="hover:underline cursor-pointer">

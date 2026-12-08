@@ -186,3 +186,27 @@ export function getRelatedCategories(id: string, max = 6): CategoryDef[] {
   }
   return out;
 }
+
+/** Display groups for menus / topic directory. */
+export const CATEGORY_GROUPS: { id: CategoryDef['group']; label: string }[] = [
+  { id: 'news', label: 'Global News & Geopolitics' },
+  { id: 'sports', label: 'Live Sports & Leagues' },
+  { id: 'science', label: 'Science, Space & Health' },
+  { id: 'society', label: 'Society & Culture' },
+  { id: 'special', label: 'Special Intelligence & Verification' },
+];
+
+/** Short labels for the compact navigation strip. */
+export const NAV_STRIP: { id: string; label: string }[] = [
+  { id: 'world', label: 'World' },
+  { id: 'politics', label: 'Politics' },
+  { id: 'business', label: 'Business' },
+  { id: 'finance', label: 'Markets' },
+  { id: 'tech', label: 'Tech & AI' },
+  { id: 'science', label: 'Science' },
+  { id: 'health', label: 'Health' },
+  { id: 'climate', label: 'Climate' },
+  { id: 'sports', label: 'Sports' },
+  { id: 'culture', label: 'Culture' },
+  { id: 'trending', label: 'Trending' },
+];

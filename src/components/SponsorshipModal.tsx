@@ -1,3 +1,4 @@
+import { useDialogProps } from '../hooks/useDialog.ts';
 import React, { useState } from 'react';
 import { X, Send, ShieldCheck, Mail, CheckCircle2, Building, DollarSign, Loader2 } from 'lucide-react';
 import { SupportedLanguage } from '../i18n/translations.ts';
@@ -19,6 +20,7 @@ export const SponsorshipModal: React.FC<SponsorshipModalProps> = ({ isOpen, onCl
   const [submitted, setSubmitted] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const dialogProps = useDialogProps(isOpen, onClose, 'Sponsorship enquiry');
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -59,7 +61,7 @@ export const SponsorshipModal: React.FC<SponsorshipModalProps> = ({ isOpen, onCl
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-fade-in overflow-y-auto">
+    <div {...dialogProps} className="fixed inset-0 z-50 outline-none flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-fade-in overflow-y-auto">
       <div
         className="bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl relative my-8"
         onClick={(e) => e.stopPropagation()}

@@ -1,3 +1,4 @@
+import { useDialogProps } from '../hooks/useDialog.ts';
 import React, { useEffect, useState } from 'react';
 import { X, ShieldCheck, CheckCircle2, AlertCircle, Key, RefreshCw, ExternalLink } from 'lucide-react';
 import { ProviderStatus } from '../../server/services/types.ts';
@@ -39,10 +40,11 @@ export const ProviderStatusModal: React.FC<ProviderStatusModalProps> = ({
     }
   }, [isOpen]);
 
+  const dialogProps = useDialogProps(isOpen, onClose, 'Source status');
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto">
+    <div {...dialogProps} className="fixed inset-0 z-50 outline-none flex items-center justify-center p-4 sm:p-6 bg-slate-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto">
       <div
         className="bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl relative my-8"
         onClick={(e) => e.stopPropagation()}
@@ -97,11 +99,11 @@ export const ProviderStatusModal: React.FC<ProviderStatusModalProps> = ({
                       <h4 className="text-sm font-semibold text-slate-900 dark:text-stone-100">
                         {p.name}
                       </h4>
-                      <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-stone-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                      <span className="text-[11px] uppercase font-bold px-1.5 py-0.5 rounded bg-stone-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                         {p.type}
                       </span>
                       {p.freeTier && (
-                        <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                        <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                           Free Tier
                         </span>
                       )}
@@ -124,12 +126,12 @@ export const ProviderStatusModal: React.FC<ProviderStatusModalProps> = ({
                         <span>Optional Key</span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
                         <AlertCircle className="w-3.5 h-3.5" />
                         <span>Standby</span>
                       </span>
                     )}
-                    <div className="text-[11px] text-slate-400 font-tabular mt-0.5">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 font-tabular mt-0.5">
                       {p.latencyMs > 0 ? `${p.latencyMs}ms latency` : 'Zero latency'}
                     </div>
                   </div>
