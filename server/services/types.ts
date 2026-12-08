@@ -8,7 +8,10 @@ export interface NewsItem {
   url: string;
   publishedAt: string;
   retrievedAt: string;
+  /** Primary category: always a real id from src/data/categories.ts */
   category: string;
+  /** All categories this article legitimately belongs to (primary first) */
+  categories?: string[];
   subcategory?: string;
   language: string;
   imageUrl?: string;

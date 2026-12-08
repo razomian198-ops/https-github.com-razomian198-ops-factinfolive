@@ -2,340 +2,524 @@ import crypto from 'crypto';
 import { XMLParser } from 'fast-xml-parser';
 import { memoryCache } from './cache.ts';
 import { NewsItem } from './types.ts';
+import { CATEGORIES, resolveCategoryId } from '../../src/data/categories.ts';
+import { classifyArticle, isSportsCategory, sectionToCategory } from './categoryClassifier.ts';
+import { NEWS_FEEDS, FeedSpec, GDELT_QUERY } from './newsFeeds.ts';
 
 const xmlParser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: '@_',
 });
 
-// Category mapping helper
+const MAX_ITEM_AGE_MS = 14 * 24 * 60 * 60 * 1000; // never show stale feed items as "latest"
+const DEFAULT_TIMEOUT_MS = 5000;
+const FETCH_CONCURRENCY = 16;
+
+/**
+ * Backwards compatible helper: map any id / slug / legacy name to a REAL categories.ts id.
+ * Unknown input now maps to 'world' only when explicitly asked for a fallback; callers that need to
+ * know whether a category exists should use resolveCategoryId() directly.
+ */
 export function normalizeCategory(cat: string): string {
-  const c = cat.toLowerCase();
-  if (c.includes('break')) return 'breaking';
-  if (c.includes('politic') || c.includes('govern') || c.includes('election')) return 'politics';
-  if (c.includes('econ') || c.includes('busin') || c.includes('market') || c.includes('financ')) return 'business';
-  if (c.includes('tech') || c.includes('ai') || c.includes('artificial')) return 'technology';
-  if (c.includes('sci') || c.includes('space') || c.includes('astronomy') || c.includes('physics')) return 'science';
-  if (c.includes('health') || c.includes('medic') || c.includes('disease') || c.includes('virus')) return 'health';
-  if (c.includes('environ') || c.includes('climat') || c.includes('weather') || c.includes('disaster')) return 'environment';
-  if (c.includes('sport') || c.includes('football') || c.includes('cricket') || c.includes('tennis')) return 'sports';
-  if (c.includes('cultur') || c.includes('entertain') || c.includes('art') || c.includes('film')) return 'culture';
-  if (c.includes('fact') || c.includes('check')) return 'fact-checks';
-  return 'world';
+  return resolveCategoryId(cat) || sectionToCategory(cat) || 'world';
+}
+
+function decodeEntities(text: string): string {
+  return text
+    .replace(/&#x([0-9a-f]+);/gi, (_m, h) => safeFromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_m, d) => safeFromCodePoint(parseInt(d, 10)))
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+function safeFromCodePoint(cp: number): string {
+  try {
+    return String.fromCodePoint(cp);
+  } catch {
+    return '';
+  }
 }
 
 function cleanHtml(html?: string): string {
   if (!html) return '';
-  return html
-    .replace(/<[^>]*>?/gm, '')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ')
+  return decodeEntities(String(html).replace(/<[^>]*>?/gm, ' '))
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
-// Seed baseline articles to ensure zero-blank states if third-party endpoints are throttled
-const BASELINE_ARTICLES: NewsItem[] = [
-  {
-    id: 'base-1',
-    title: 'James Webb Space Telescope Identifies Atmospheric Water Vapor on Habitable-Zone Exoplanet',
-    summary: 'Spectroscopic observations confirm distinct atmospheric absorption signatures of water vapor and methane in the atmosphere of K2-18b, an exoplanet 120 light-years away.',
-    content: 'Astronomers utilizing the James Webb Space Telescope (JWST) Near-Infrared Spectrograph have reported definitive spectral signatures indicating water vapor in the atmosphere of sub-Neptune exoplanet K2-18b. The findings, published in the Astrophysical Journal Letters, provide significant empirical data on planetary atmospheres within the habitable zone of red dwarf stars. Researchers emphasized that while atmospheric composition is confirmed, surface conditions remain under active investigation.',
-    publisher: 'NASA / ESA Research Collaboration',
-    author: 'Astrophysics Division',
-    url: 'https://www.nasa.gov/mission_pages/webb/main/index.html',
-    publishedAt: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
-    retrievedAt: new Date().toISOString(),
-    category: 'science',
-    subcategory: 'astronomy',
-    language: 'en',
-    imageUrl: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=1200&auto=format&fit=crop',
-    imageAttribution: 'NASA/ESA/CSA Space Science Archive',
-    tags: ['JWST', 'Exoplanet', 'Astronomy', 'Atmospheric Physics'],
-    isBreaking: false,
-    isDeveloping: false,
-    factCheckStatus: 'verified',
-    verificationDetails: 'Confirmed through peer-reviewed spectroscopic datasets from JWST Cycle 2 observations.',
-    sourceType: 'academic'
-  },
-  {
-    id: 'base-2',
-    title: 'International Renewable Energy Agency Reports Record 473 GW Clean Capacity Expansion in 2025-2026',
-    summary: 'Global renewable capacity additions reached unprecedented levels driven by solar photovoltaic deployment and offshore wind grid connections across Europe, Asia, and North America.',
-    content: 'The International Renewable Energy Agency (IRENA) published its annual renewable power capacity statistics, documenting an unprecedented addition of 473 gigawatts worldwide. Solar PV accounted for 73% of new installations, while battery energy storage integration reached parity pricing in multiple wholesale power markets.',
-    publisher: 'IRENA Energy Statistical Review',
-    author: 'Global Energy Transition Bureau',
-    url: 'https://www.irena.org/Publications',
-    publishedAt: new Date(Date.now() - 1000 * 60 * 85).toISOString(),
-    retrievedAt: new Date().toISOString(),
-    category: 'environment',
-    subcategory: 'clean-energy',
-    language: 'en',
-    imageUrl: 'https://images.unsplash.com/photo-1466611653911-95081537e5b7?q=80&w=1200&auto=format&fit=crop',
-    imageAttribution: 'Global Renewable Energy Archive',
-    tags: ['Renewables', 'Climate Policy', 'Energy Transition', 'Solar PV'],
-    isBreaking: false,
-    isDeveloping: false,
-    factCheckStatus: 'verified',
-    verificationDetails: 'Institutional reporting compiled from 160 member state statistical submissions.',
-    sourceType: 'institutional'
-  },
-  {
-    id: 'base-3',
-    title: 'World Health Organization Concludes Global Influenza & Pathogen Surveillance Summit in Geneva',
-    summary: 'Epidemiologists and delegates from 124 nations agree on standardized genomic sequencing data sharing protocols for emerging seasonal and zoonotic pathogen strains.',
-    content: 'The WHO Global Influenza Surveillance and Response System (GISRS) concluded its four-day technical consultation in Geneva, adopting updated guidelines for near-real-time genomic sharing. The framework strengthens international response capabilities against novel viral variants without imposing proprietary patent restrictions on diagnostic reagents.',
-    publisher: 'World Health Organization',
-    author: 'Epidemic & Pandemic Preparedness Division',
-    url: 'https://www.who.int/emergencies/diseases',
-    publishedAt: new Date(Date.now() - 1000 * 60 * 140).toISOString(),
-    retrievedAt: new Date().toISOString(),
-    category: 'health',
-    subcategory: 'epidemiology',
-    language: 'en',
-    imageUrl: 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?q=80&w=1200&auto=format&fit=crop',
-    imageAttribution: 'United Nations Information Service',
-    tags: ['WHO', 'Public Health', 'Genomic Surveillance', 'Infectious Disease'],
-    isBreaking: false,
-    isDeveloping: false,
-    factCheckStatus: 'official_statement',
-    verificationDetails: 'Official WHO Communique released from Geneva Headquarters.',
-    sourceType: 'institutional'
-  },
-  {
-    id: 'base-4',
-    title: 'European Central Bank and Federal Reserve Align Supervisory Frameworks for Algorithmic Liquidity',
-    summary: 'Central bank regulators announce harmonized stress-testing guidelines for high-frequency algorithmic liquidity providers in sovereign bond and swap markets.',
-    content: 'Following joint consultative meetings, the European Central Bank and the US Federal Reserve Board released an aligned regulatory framework addressing flash volatility risks in sovereign debt markets. The rules mandate circuit breakers and capital reservation buffers for automated liquidity providers operating above defined transactional thresholds.',
-    publisher: 'Financial Regulatory Review / Reuters Syndication',
-    author: 'Central Banking Policy Desk',
-    url: 'https://www.ecb.europa.eu/press/html/index.en.html',
-    publishedAt: new Date(Date.now() - 1000 * 60 * 210).toISOString(),
-    retrievedAt: new Date().toISOString(),
-    category: 'business',
-    subcategory: 'finance',
-    language: 'en',
-    imageUrl: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?q=80&w=1200&auto=format&fit=crop',
-    imageAttribution: 'Financial Press International',
-    tags: ['Finance', 'Central Banks', 'Macroeconomics', 'Market Stability'],
-    isBreaking: false,
-    isDeveloping: false,
-    factCheckStatus: 'verified',
-    verificationDetails: 'Published simultaneously across ECB Press and Federal Reserve Regulatory Releases.',
-    sourceType: 'wire'
-  },
-  {
-    id: 'base-5',
-    title: 'Breakthrough in Solid-State Electrolytes Accelerates Next-Generation Lithium Metal Battery Trials',
-    summary: 'Materials science researchers synthesize an ultra-thin sulfide-based solid electrolyte achieving 1,200 continuous fast-charge cycles at ambient temperatures.',
-    content: 'A consortium of university researchers led by the Max Planck Institute and MIT have demonstrated a novel sulfide solid-state electrolyte with ionic conductivity surpassing traditional liquid carbonate solvents. The design prevents lithium dendrite propagation at current densities of 10 mA/cm², marking a critical milestone toward commercial solid-state automotive packs.',
-    publisher: 'Nature Materials Review',
-    author: 'Solid-State Battery Consortium',
-    url: 'https://www.nature.com/materials',
-    publishedAt: new Date(Date.now() - 1000 * 60 * 280).toISOString(),
-    retrievedAt: new Date().toISOString(),
-    category: 'technology',
-    subcategory: 'energy-tech',
-    language: 'en',
-    imageUrl: 'https://images.unsplash.com/photo-1558441719-8b449c6ff673?q=80&w=1200&auto=format&fit=crop',
-    imageAttribution: 'Materials Science Research Archives',
-    tags: ['Batteries', 'Solid-State', 'Materials Science', 'Clean Tech'],
-    isBreaking: false,
-    isDeveloping: false,
-    factCheckStatus: 'verified',
-    verificationDetails: 'Peer-reviewed research published with full open-access replication code and datasets.',
-    sourceType: 'academic'
-  },
-  {
-    id: 'base-6',
-    title: 'Fact Check: Verification Analysis of Viral Satellite Imagery Claims Regarding Arctic Sea Ice Collapse',
-    summary: 'Scientific analysis of European Copernicus and NASA CryoSat-2 telemetry refutes fabricated social media claims of complete multi-year ice loss in early autumn.',
-    content: 'FactInfoLive independent fact-checking team examined viral posts asserting that Arctic multi-year ice pack completely disappeared during late September. Telemetry data from the National Snow and Ice Data Center (NSIDC) and Copernicus Sentinel-3 confirms that while seasonal minimum extent ranked sixth lowest on record, approximately 4.28 million square kilometers of sea ice were present. Claims of complete melt are demonstrably false.',
-    publisher: 'FactInfoLive Verification Unit',
-    author: 'Climate Fact-Check Team',
-    url: 'https://nsidc.org/arcticseaicenews/',
-    publishedAt: new Date(Date.now() - 1000 * 60 * 320).toISOString(),
-    retrievedAt: new Date().toISOString(),
-    category: 'fact-checks',
-    subcategory: 'scientific-verification',
-    language: 'en',
-    imageUrl: 'https://images.unsplash.com/photo-1517411032315-54ef2cb783bb?q=80&w=1200&auto=format&fit=crop',
-    imageAttribution: 'Sentinel-3 Earth Observation Fleet',
-    tags: ['Fact Check', 'Climate Science', 'Satellite Telemetry', 'Verification'],
-    isBreaking: false,
-    isDeveloping: false,
-    factCheckStatus: 'verified',
-    verificationDetails: 'Cross-checked against NSIDC, Copernicus Climate Change Service, and Danish Meteorological Institute.',
-    sourceType: 'institutional'
+function textOf(v: any): string {
+  if (v === undefined || v === null) return '';
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number') return String(v);
+  if (Array.isArray(v)) return textOf(v[0]);
+  if (typeof v === 'object') return textOf(v['#text'] ?? v['@_term'] ?? '');
+  return '';
+}
+
+function linkOf(item: any): string {
+  const l = item.link;
+  if (typeof l === 'string' && l) return l.trim();
+  if (Array.isArray(l)) {
+    const alt = l.find((x: any) => x?.['@_rel'] === 'alternate') || l.find((x: any) => x?.['@_href']) || l[0];
+    if (alt) return typeof alt === 'string' ? alt : alt['@_href'] || textOf(alt);
+  } else if (l && typeof l === 'object') {
+    return l['@_href'] || textOf(l);
   }
-];
+  const orig = textOf(item['feedburner:origLink']);
+  if (orig) return orig;
+  const guid = textOf(item.guid);
+  if (/^https?:\/\//.test(guid)) return guid;
+  return '';
+}
+
+function tagsOf(item: any): string[] {
+  const raw = item.category ?? item['dc:subject'];
+  if (!raw) return [];
+  const arr = Array.isArray(raw) ? raw : [raw];
+  return Array.from(new Set(arr.map((c: any) => cleanHtml(textOf(c))).filter((t: string) => t && t.length < 60))).slice(0, 8);
+}
+
+function normalizeImageUrl(raw: string, base: string): string {
+  const u = decodeEntities((raw || '').trim());
+  if (!u || u.startsWith('data:')) return '';
+  try {
+    const abs = new URL(u.startsWith('//') ? 'https:' + u : u, base || undefined);
+    if (abs.protocol !== 'http:' && abs.protocol !== 'https:') return '';
+    if (abs.protocol === 'http:') abs.protocol = 'https:'; // avoid mixed-content blocking
+    return abs.toString();
+  } catch {
+    return '';
+  }
+}
+
+/** First image found in the item: media:content/thumbnail (single, array or media:group), enclosure, then <img> inside the HTML body. */
+function imageOf(item: any, pageUrl: string): string {
+  const urlFrom = (v: any): string => {
+    if (!v) return '';
+    for (const e of Array.isArray(v) ? v : [v]) {
+      const type = String(e?.['@_type'] || e?.['@_medium'] || '');
+      if (type && !/image/i.test(type) && /video|audio|application/i.test(type)) continue;
+      const url = e?.['@_url'] || e?.['@_href'];
+      if (url) return url;
+    }
+    return '';
+  };
+  const group = item['media:group'];
+  const candidates = [
+    urlFrom(item['media:content']),
+    urlFrom(item['media:thumbnail']),
+    group ? urlFrom(group['media:content']) || urlFrom(group['media:thumbnail']) : '',
+    urlFrom(item.enclosure),
+    urlFrom(item['itunes:image']),
+  ];
+  for (const c of candidates) {
+    const n = normalizeImageUrl(c, pageUrl);
+    if (n) return n;
+  }
+  const html = [item['content:encoded'], item.description, item.content, item.summary].map(textOf).join(' ');
+  const m = html.match(/<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/i);
+  return m ? normalizeImageUrl(m[1], pageUrl) : '';
+}
+
+function safeDateIso(raw: any): string | null {
+  const str = textOf(raw);
+  if (!str) return null;
+  const d = new Date(str);
+  if (isNaN(d.getTime())) return null;
+  return d.toISOString();
+}
+
+export interface FeedHealth {
+  url: string;
+  publisher: string;
+  hint: string;
+  ok: boolean;
+  items: number;
+  httpStatus?: number;
+  error?: string;
+  ms: number;
+  checkedAt: string;
+}
+
+const STOPWORDS = new Set(
+  (
+    'about after again against also amid been before being between both could does doing down during each first from have having here into just like made make more most much must only other over said says should since some still such than that their them then there these they this those through under until upon very want well were what when where which while who whom will with would your year years new news live latest today video watch'
+  ).split(' ')
+);
+
+const BREAKING_RE = /^(?:breaking|just in|urgent|flash)\b|\bbreaking(?: news)?\s*[:\-–]|\blive(?: updates?| blog)?\s*[:\-–]/i;
+
+function titleTokens(title: string): string[] {
+  const toks = title.toLowerCase().match(/[a-z][a-z'-]{3,}/g) || [];
+  return Array.from(new Set(toks.filter((t) => !STOPWORDS.has(t))));
+}
+
+// How "specific" a category assignment is when two copies of the same story are merged.
+function specificity(cat: string): number {
+  if (cat === 'world') return 0;
+  if (cat === 'sports') return 1;
+  return 2;
+}
+
+function mergeDuplicate(a: NewsItem, b: NewsItem): NewsItem {
+  const keep = specificity(b.category) > specificity(a.category) ? b : a;
+  const other = keep === a ? b : a;
+  const cats = Array.from(new Set([...(keep.categories || [keep.category]), ...(other.categories || [other.category])]));
+  return {
+    ...keep,
+    imageUrl: keep.imageUrl || other.imageUrl,
+    categories: [keep.category, ...cats.filter((c) => c !== keep.category)].slice(0, 6),
+    tags: Array.from(new Set([...(keep.tags || []), ...(other.tags || [])])).slice(0, 10),
+  };
+}
+
+export function itemMatchesCategory(item: NewsItem, id: string): boolean {
+  if (id === 'sports') return (item.categories || [item.category]).some(isSportsCategory);
+  return item.category === id || (item.categories || []).includes(id);
+}
 
 export class NewsService {
   private lastFetchTime: number = 0;
   private readonly CACHE_KEY = 'all_normalized_news';
   private readonly CACHE_TTL = 300; // 5 minutes
+  private inflight: Promise<NewsItem[]> | null = null;
+  private lastGood: NewsItem[] = [];
+  private feedHealth: Map<string, FeedHealth> = new Map();
 
-  async fetchRssFeed(url: string, defaultPublisher: string, defaultCategory: string): Promise<NewsItem[]> {
+  private record(spec: { url: string; publisher: string; hint: string }, h: Partial<FeedHealth>) {
+    this.feedHealth.set(spec.url, {
+      url: spec.url,
+      publisher: spec.publisher,
+      hint: spec.hint,
+      ok: false,
+      items: 0,
+      ms: 0,
+      checkedAt: new Date().toISOString(),
+      ...h,
+    });
+  }
+
+  async fetchRssFeed(spec: FeedSpec): Promise<NewsItem[]> {
+    const started = Date.now();
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
+      const timeoutId = setTimeout(() => controller.abort(), spec.timeoutMs || DEFAULT_TIMEOUT_MS);
 
-      const response = await fetch(url, {
+      const response = await fetch(spec.url, {
         signal: controller.signal,
         headers: {
           'User-Agent': 'FactInfoLive-IntelligencePlatform/1.0 (https://factinfolive.org; news-bot@factinfolive.org)',
-          'Accept': 'application/rss+xml, application/xml, text/xml',
+          Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.5',
         },
       });
 
-      clearTimeout(timeoutId);
-
       if (!response.ok) {
+        clearTimeout(timeoutId);
+        this.record(spec, { ok: false, httpStatus: response.status, error: `HTTP ${response.status}`, ms: Date.now() - started });
         return [];
       }
 
       const xmlText = await response.text();
+      clearTimeout(timeoutId);
       const parsed = xmlParser.parse(xmlText);
-      const items = parsed?.rss?.channel?.item || parsed?.feed?.entry || [];
+      const items = parsed?.rss?.channel?.item || parsed?.['rdf:RDF']?.item || parsed?.feed?.entry || [];
       const itemArray = Array.isArray(items) ? items : [items];
 
+      const now = Date.now();
       const results: NewsItem[] = [];
 
-      for (let i = 0; i < Math.min(itemArray.length, 25); i++) {
+      for (let i = 0; i < itemArray.length && results.length < 30; i++) {
         const item = itemArray[i];
         if (!item || !item.title) continue;
 
-        const rawTitle = typeof item.title === 'string' ? item.title : item.title?.['#text'] || '';
-        const title = cleanHtml(rawTitle);
-        const rawDesc = item.description || item.summary || item['content:encoded'] || '';
-        const summary = cleanHtml(typeof rawDesc === 'string' ? rawDesc : rawDesc?.['#text'] || '').slice(0, 320);
-        const itemUrl = item.link || (item['feedburner:origLink']) || item.guid?.['#text'] || (typeof item.guid === 'string' ? item.guid : '');
-        const pubDateStr = item.pubDate || item.published || item.updated;
-        const pubDate = pubDateStr ? new Date(pubDateStr).toISOString() : new Date().toISOString();
+        const title = cleanHtml(textOf(item.title));
+        if (!title) continue;
+        if (spec.filter && !spec.filter.test(title)) continue;
 
-        // Check image enclosures or media:content
-        let imageUrl = '';
-        if (item['media:content']?.['@_url']) {
-          imageUrl = item['media:content']['@_url'];
-        } else if (item['media:thumbnail']?.['@_url']) {
-          imageUrl = item['media:thumbnail']['@_url'];
-        } else if (item.enclosure?.['@_url']) {
-          imageUrl = item.enclosure['@_url'];
-        }
+        const rawDesc = item.description ?? item.summary ?? item['content:encoded'] ?? item.content ?? '';
+        const summary = cleanHtml(textOf(rawDesc)).slice(0, 320);
+        const itemUrl = linkOf(item);
+        if (!itemUrl) continue;
 
-        const hashInput = `${itemUrl || ''}::${title || ''}::${pubDate}`;
+        let pubDate = safeDateIso(item.pubDate ?? item.published ?? item.updated ?? item['dc:date']) || new Date().toISOString();
+        const ts = new Date(pubDate).getTime();
+        if (now - ts > MAX_ITEM_AGE_MS) continue;
+        if (ts > now + 6 * 60 * 60 * 1000) pubDate = new Date(now).toISOString();
+
+        const tags = tagsOf(item);
+        const section = tags.find((t) => sectionToCategory(t) !== null);
+        const { category, categories } = classifyArticle({ hint: spec.hint, section, title, summary, tags });
+
+        const hashInput = `${itemUrl}::${title}::${pubDate}`;
         const id = 'rss-' + crypto.createHash('sha256').update(hashInput).digest('hex').slice(0, 20);
+        const author = textOf(item['dc:creator']) || textOf(item.author?.name ?? item.author) || spec.publisher;
 
         results.push({
           id,
           title,
           summary: summary || title,
-          publisher: defaultPublisher,
-          author: item['dc:creator'] || item.author?.name || defaultPublisher,
-          url: itemUrl || 'https://www.theguardian.com',
+          publisher: spec.publisher,
+          author,
+          url: itemUrl,
           publishedAt: pubDate,
           retrievedAt: new Date().toISOString(),
-          category: normalizeCategory(defaultCategory),
-          subcategory: defaultCategory,
+          category,
+          categories,
+          subcategory: section || spec.hint,
           language: 'en',
-          imageUrl: imageUrl || undefined,
-          tags: [defaultCategory, defaultPublisher],
+          imageUrl: imageOf(item, itemUrl) || undefined,
+          tags: [...tags.slice(0, 5), spec.publisher],
           isBreaking: false,
           isDeveloping: false,
-          factCheckStatus: 'verified',
-          verificationDetails: `Retrieved via official ${defaultPublisher} RSS Wire syndication.`,
-          sourceType: 'wire',
+          factCheckStatus: category === 'fact-checks' ? 'analysis' : 'verified',
+          verificationDetails: `Retrieved via official ${spec.publisher} RSS syndication.`,
+          sourceType: spec.sourceType || 'wire',
         });
       }
 
+      this.record(spec, { ok: true, items: results.length, httpStatus: 200, ms: Date.now() - started });
       return results;
-    } catch {
+    } catch (err: any) {
       // Graceful fallback on network timeout/offline
+      this.record(spec, { ok: false, error: err?.name === 'AbortError' ? 'timeout' : err?.message || 'fetch failed', ms: Date.now() - started });
       return [];
     }
   }
 
   async fetchGuardianApi(apiKey: string): Promise<NewsItem[]> {
+    const spec = { url: 'https://content.guardianapis.com/search', publisher: 'The Guardian (API)', hint: 'world' };
+    const started = Date.now();
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
+      const timeoutId = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
 
-      const url = `https://content.guardianapis.com/search?api-key=${apiKey}&show-fields=headline,trailText,bodyText,thumbnail,byline&page-size=30&order-by=newest`;
+      const url = `https://content.guardianapis.com/search?api-key=${encodeURIComponent(apiKey)}&show-fields=headline,trailText,bodyText,thumbnail,byline&page-size=50&order-by=newest`;
       const res = await fetch(url, { signal: controller.signal });
       clearTimeout(timeoutId);
 
-      if (!res.ok) return [];
+      if (!res.ok) {
+        this.record(spec, { ok: false, httpStatus: res.status, error: `HTTP ${res.status}`, ms: Date.now() - started });
+        return [];
+      }
 
       const data = await res.json();
       const results = data.response?.results || [];
 
-      return results.map((item: any) => ({
-        id: 'gdn-' + item.id.replace(/\//g, '-'),
-        title: item.fields?.headline || item.webTitle,
-        summary: cleanHtml(item.fields?.trailText || item.webTitle),
-        content: cleanHtml(item.fields?.bodyText || '').slice(0, 1500),
-        publisher: 'The Guardian',
-        author: item.fields?.byline || 'The Guardian Staff',
-        url: item.webUrl,
-        publishedAt: item.webPublicationDate || new Date().toISOString(),
-        retrievedAt: new Date().toISOString(),
-        category: normalizeCategory(item.sectionName || item.sectionId),
-        subcategory: item.sectionName,
-        language: 'en',
-        imageUrl: item.fields?.thumbnail,
-        imageAttribution: 'The Guardian Media Archive',
-        tags: [item.sectionName, 'International'].filter(Boolean),
-        isBreaking: false,
-        isDeveloping: false,
-        factCheckStatus: 'verified',
-        verificationDetails: 'Authenticated via The Guardian Open Platform API.',
-        sourceType: 'wire',
-      }));
-    } catch {
+      const out: NewsItem[] = results.map((item: any) => {
+        const title = item.fields?.headline || item.webTitle;
+        const summary = cleanHtml(item.fields?.trailText || item.webTitle);
+        const section = item.sectionName || item.sectionId;
+        const { category, categories } = classifyArticle({
+          hint: '',
+          section: sectionToCategory(item.sectionName) || sectionToCategory(item.sectionId) ? section : undefined,
+          title,
+          summary,
+          tags: [item.sectionName].filter(Boolean),
+        });
+        return {
+          id: 'gdn-' + item.id.replace(/\//g, '-'),
+          title,
+          summary,
+          content: cleanHtml(item.fields?.bodyText || '').slice(0, 1500),
+          publisher: 'The Guardian',
+          author: item.fields?.byline || 'The Guardian Staff',
+          url: item.webUrl,
+          publishedAt: item.webPublicationDate || new Date().toISOString(),
+          retrievedAt: new Date().toISOString(),
+          category,
+          categories,
+          subcategory: item.sectionName,
+          language: 'en',
+          imageUrl: item.fields?.thumbnail,
+          imageAttribution: 'The Guardian Media Archive',
+          tags: [item.sectionName, 'International'].filter(Boolean),
+          isBreaking: false,
+          isDeveloping: false,
+          factCheckStatus: 'verified',
+          verificationDetails: 'Authenticated via The Guardian Open Platform API.',
+          sourceType: 'wire',
+        } as NewsItem;
+      });
+      this.record(spec, { ok: true, items: out.length, httpStatus: 200, ms: Date.now() - started });
+      return out;
+    } catch (err: any) {
+      this.record(spec, { ok: false, error: err?.name === 'AbortError' ? 'timeout' : err?.message || 'fetch failed', ms: Date.now() - started });
       return [];
     }
   }
 
   async fetchGdeltGlobal(): Promise<NewsItem[]> {
+    const spec = { url: 'https://api.gdeltproject.org/api/v2/doc/doc', publisher: 'GDELT Global News Monitor', hint: 'world' };
+    const started = Date.now();
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
 
       // GDELT 2.0 Doc API (public open research platform)
-      const query = encodeURIComponent('science OR technology OR economy OR health');
-      const url = `https://api.gdeltproject.org/api/v2/doc/doc?query=${query}&mode=ArtList&maxrecords=20&format=json`;
+      const url = `${spec.url}?query=${encodeURIComponent(GDELT_QUERY)}&mode=ArtList&maxrecords=75&sort=DateDesc&format=json`;
 
       const res = await fetch(url, { signal: controller.signal });
+      const bodyText = await res.text();
       clearTimeout(timeoutId);
 
-      if (!res.ok) return [];
+      if (!res.ok) {
+        this.record(spec, { ok: false, httpStatus: res.status, error: `HTTP ${res.status}`, ms: Date.now() - started });
+        return [];
+      }
 
-      const data = await res.json();
-      const articles = data.articles || [];
+      const data = JSON.parse(bodyText);
+      const articles: any[] = data.articles || [];
+      const out: NewsItem[] = [];
 
-      return articles.map((a: any) => ({
-        id: 'gdelt-' + crypto.createHash('sha256').update(`${a.url || ''}::${a.title || ''}::${a.seendate || ''}`).digest('hex').slice(0, 20),
-        title: cleanHtml(a.title),
-        summary: cleanHtml(a.title),
-        publisher: a.domain || 'GDELT Global News Monitor',
-        url: a.url,
-        publishedAt: a.seendate ? new Date(a.seendate.replace(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/, '$1-$2-$3T$4:$5:$6Z')).toISOString() : new Date().toISOString(),
-        retrievedAt: new Date().toISOString(),
-        category: 'world',
-        language: a.language || 'en',
-        imageUrl: a.socialimage || undefined,
-        tags: ['GDELT Global Monitor', a.sourcecountry || 'International'],
-        isBreaking: false,
-        isDeveloping: true,
-        factCheckStatus: 'developing',
-        verificationDetails: 'Indexed through GDELT Project Global Database of Events, Language, and Tone.',
-        sourceType: 'wire',
-      }));
-    } catch {
+      for (const a of articles) {
+        if (!a?.url || !a?.title) continue;
+        if (a.language && String(a.language).toLowerCase() !== 'english') continue;
+        const title = cleanHtml(a.title);
+        if (!title) continue;
+        const seen = typeof a.seendate === 'string' ? a.seendate.replace(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/, '$1-$2-$3T$4:$5:$6Z') : '';
+        const publishedAt = safeDateIso(seen) || new Date().toISOString();
+        // GDELT only returns a title, so classify from the title (no feed-level category).
+        const { category, categories } = classifyArticle({ hint: 'world', title, summary: '', tags: [] });
+        out.push({
+          id: 'gdelt-' + crypto.createHash('sha256').update(`${a.url}::${a.title}::${a.seendate || ''}`).digest('hex').slice(0, 20),
+          title,
+          summary: title,
+          publisher: a.domain || 'GDELT Global News Monitor',
+          url: a.url,
+          publishedAt,
+          retrievedAt: new Date().toISOString(),
+          category,
+          categories,
+          language: 'en',
+          imageUrl: a.socialimage || undefined,
+          tags: ['GDELT Global Monitor', a.sourcecountry || 'International'],
+          isBreaking: false,
+          isDeveloping: true,
+          factCheckStatus: 'developing',
+          verificationDetails: 'Indexed through GDELT Project Global Database of Events, Language, and Tone.',
+          sourceType: 'wire',
+        });
+      }
+      this.record(spec, { ok: true, items: out.length, httpStatus: 200, ms: Date.now() - started });
+      return out;
+    } catch (err: any) {
+      this.record(spec, { ok: false, error: err?.name === 'AbortError' ? 'timeout' : err?.message || 'fetch failed', ms: Date.now() - started });
       return [];
+    }
+  }
+
+  /** Run async tasks with a small concurrency limit so ~100 feeds don't open 100 sockets at once. */
+  private async runPool<T>(tasks: Array<() => Promise<T>>, limit: number): Promise<PromiseSettledResult<T>[]> {
+    const results: PromiseSettledResult<T>[] = new Array(tasks.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < tasks.length) {
+        const idx = next++;
+        try {
+          results[idx] = { status: 'fulfilled', value: await tasks[idx]() };
+        } catch (reason) {
+          results[idx] = { status: 'rejected', reason };
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker));
+    return results;
+  }
+
+  private async refresh(): Promise<NewsItem[]> {
+    const tasks: Array<() => Promise<NewsItem[]>> = NEWS_FEEDS.map((spec) => () => this.fetchRssFeed(spec));
+
+    // Optional richer Guardian feed when an API key exists (RSS feeds above are always used too).
+    const guardianKey = process.env.GUARDIAN_API_KEY;
+    if (guardianKey && guardianKey.trim() !== '') {
+      tasks.push(() => this.fetchGuardianApi(guardianKey.trim()));
+    }
+    tasks.push(() => this.fetchGdeltGlobal());
+
+    const settled = await this.runPool(tasks, FETCH_CONCURRENCY);
+    const combined: NewsItem[] = [];
+    for (const res of settled) {
+      if (res.status === 'fulfilled' && Array.isArray(res.value)) combined.push(...res.value);
+    }
+
+    // Newest first
+    combined.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+
+    // Deduplicate by URL or normalized title, MERGING category info so a story that is both in a
+    // generic "world" feed and in a topical feed keeps the topical (more specific) category.
+    const byKey = new Map<string, NewsItem>();
+    const order: string[] = [];
+    const keyOf = new Map<string, string>(); // alias key -> canonical key
+    for (const item of combined) {
+      const normTitle = item.title.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (!normTitle) continue;
+      const urlKey = item.url ? 'u:' + item.url.replace(/[?#].*$/, '').replace(/\/+$/, '') : '';
+      const titleKey = 't:' + normTitle;
+      const canonical = (urlKey && keyOf.get(urlKey)) || keyOf.get(titleKey);
+      if (canonical) {
+        byKey.set(canonical, mergeDuplicate(byKey.get(canonical)!, item));
+        if (urlKey) keyOf.set(urlKey, canonical);
+        keyOf.set(titleKey, canonical);
+      } else {
+        const key = urlKey || titleKey;
+        byKey.set(key, item);
+        order.push(key);
+        if (urlKey) keyOf.set(urlKey, key);
+        keyOf.set(titleKey, key);
+      }
+    }
+    const deduplicated = order.map((k) => byKey.get(k)!).filter(Boolean);
+
+    this.markBreaking(deduplicated);
+    return deduplicated;
+  }
+
+  /** Token coverage: how many DISTINCT publishers carry each significant title word. */
+  private tokenCoverage(items: NewsItem[], sinceMs: number): Map<string, Set<string>> {
+    const cutoff = Date.now() - sinceMs;
+    const coverage = new Map<string, Set<string>>();
+    for (const item of items) {
+      if (new Date(item.publishedAt).getTime() < cutoff) continue;
+      for (const tok of titleTokens(item.title)) {
+        if (!coverage.has(tok)) coverage.set(tok, new Set());
+        coverage.get(tok)!.add(item.publisher);
+      }
+    }
+    return coverage;
+  }
+
+  private trendScore(item: NewsItem, coverage: Map<string, Set<string>>): number {
+    let score = 0;
+    for (const tok of titleTokens(item.title)) {
+      const pubs = coverage.get(tok)?.size || 0;
+      if (pubs >= 3) score += pubs;
+    }
+    return score;
+  }
+
+  /**
+   * Breaking = explicit "BREAKING"/"LIVE" label in the headline, a high-severity (orange/red) hazard alert,
+   * or a story covered by 3+ independent publishers within the last 3 hours. Nothing is labelled
+   * breaking just because it is new.
+   */
+  private markBreaking(items: NewsItem[]) {
+    const threeHours = Date.now() - 3 * 60 * 60 * 1000;
+    const coverage = this.tokenCoverage(items, 3 * 60 * 60 * 1000);
+    let count = 0;
+    for (const item of items) {
+      const ts = new Date(item.publishedAt).getTime();
+      if (ts < threeHours) continue;
+      const labelled = BREAKING_RE.test(item.title);
+      const hazard = item.category === 'weather' && /^(?:orange|red)\b/i.test(item.title);
+      const covered = this.trendScore(item, coverage) >= 12;
+      if ((labelled || hazard || covered) && count < 8) {
+        item.isBreaking = true;
+        count++;
+      }
     }
   }
 
@@ -347,85 +531,86 @@ export class NewsService {
       }
     }
 
-    const tasks: Promise<NewsItem[]>[] = [];
-
-    // 1. Guardian API (if key exists) or Guardian RSS feeds
-    const guardianKey = process.env.GUARDIAN_API_KEY;
-    if (guardianKey && guardianKey.trim() !== '') {
-      tasks.push(this.fetchGuardianApi(guardianKey));
-    } else {
-      tasks.push(this.fetchRssFeed('https://www.theguardian.com/world/rss', 'The Guardian', 'world'));
-      tasks.push(this.fetchRssFeed('https://www.theguardian.com/science/rss', 'The Guardian', 'science'));
-      tasks.push(this.fetchRssFeed('https://www.theguardian.com/technology/rss', 'The Guardian', 'technology'));
-      tasks.push(this.fetchRssFeed('https://www.theguardian.com/business/rss', 'The Guardian', 'business'));
+    if (!this.inflight) {
+      this.inflight = this.refresh()
+        .then((items) => {
+          if (items.length > 0) {
+            this.lastGood = items;
+            this.lastFetchTime = Date.now();
+            memoryCache.set(this.CACHE_KEY, items, this.CACHE_TTL);
+            return items;
+          }
+          // Every feed failed (offline / blocked): keep serving the last REAL data instead of blanking the site.
+          // Never invent placeholder articles.
+          return this.lastGood;
+        })
+        .catch(() => this.lastGood)
+        .finally(() => {
+          this.inflight = null;
+        });
     }
-
-    // 2. BBC Public RSS
-    tasks.push(this.fetchRssFeed('https://feeds.bbci.co.uk/news/world/rss.xml', 'BBC News', 'world'));
-    tasks.push(this.fetchRssFeed('https://feeds.bbci.co.uk/news/science_and_environment/rss.xml', 'BBC News', 'science'));
-    tasks.push(this.fetchRssFeed('https://feeds.bbci.co.uk/news/technology/rss.xml', 'BBC News', 'technology'));
-
-    // 3. NASA Breaking Science RSS
-    tasks.push(this.fetchRssFeed('https://www.nasa.gov/news-release/feed/', 'NASA Space & Science', 'science'));
-
-    // 4. WHO Health RSS
-    tasks.push(this.fetchRssFeed('https://www.who.int/rss-feeds/news-english.xml', 'World Health Organization', 'health'));
-
-    // 5. GDELT Global Monitor
-    tasks.push(this.fetchGdeltGlobal());
-
-    const settled = await Promise.allSettled(tasks);
-    const combined: NewsItem[] = [...BASELINE_ARTICLES];
-
-    for (const res of settled) {
-      if (res.status === 'fulfilled' && Array.isArray(res.value)) {
-        combined.push(...res.value);
-      }
-    }
-
-    // Deduplicate by ID, URL, or normalized Title
-    const seenIds = new Set<string>();
-    const seenUrls = new Set<string>();
-    const seenTitles = new Set<string>();
-    const deduplicated: NewsItem[] = [];
-
-    // Sort by publication date descending
-    combined.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
-
-    for (const item of combined) {
-      if (seenIds.has(item.id)) continue;
-      const normTitle = item.title.toLowerCase().replace(/[^a-z0-9]/g, '');
-      if (!normTitle || seenTitles.has(normTitle)) continue;
-      if (item.url && seenUrls.has(item.url)) continue;
-
-      seenIds.add(item.id);
-      seenTitles.add(normTitle);
-      if (item.url) seenUrls.add(item.url);
-      deduplicated.push(item);
-    }
-
-    // Mark the 2-3 most recent high-impact items as breaking if published within last 4 hours
-    const fourHoursAgo = Date.now() - 4 * 60 * 60 * 1000;
-    let breakingCount = 0;
-    for (const item of deduplicated) {
-      if (new Date(item.publishedAt).getTime() > fourHoursAgo && breakingCount < 3) {
-        item.isBreaking = true;
-        breakingCount++;
-      }
-    }
-
-    this.lastFetchTime = Date.now();
-    memoryCache.set(this.CACHE_KEY, deduplicated, this.CACHE_TTL);
-    return deduplicated;
+    return this.inflight;
   }
 
+  async getTrending(limit = 30): Promise<NewsItem[]> {
+    const all = await this.getAllNews();
+    const window = 36 * 60 * 60 * 1000;
+    const coverage = this.tokenCoverage(all, window);
+    const cutoff = Date.now() - window;
+    return all
+      .filter((i) => new Date(i.publishedAt).getTime() >= cutoff)
+      .map((item) => ({ item, score: this.trendScore(item, coverage) }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score || new Date(b.item.publishedAt).getTime() - new Date(a.item.publishedAt).getTime())
+      .slice(0, limit)
+      .map((x) => x.item);
+  }
+
+  /** Items for ANY categories.ts id, slug or legacy alias. Unknown categories return []. */
   async getNewsByCategory(category: string): Promise<NewsItem[]> {
     const all = await this.getAllNews();
-    if (!category || category === 'all' || category === 'home') {
-      return all;
+    if (!category || category === 'all') return all;
+    const id = resolveCategoryId(category);
+    if (!id) return [];
+    switch (id) {
+      case 'home':
+        return all;
+      case 'breaking':
+        return all.filter((i) => i.isBreaking);
+      case 'trending':
+        return this.getTrending();
+      case 'about':
+      case 'explainers': // served by the editorial CMS (deep-explainers), not the wire
+        return [];
+      default:
+        return all.filter((item) => itemMatchesCategory(item, id));
     }
-    const target = normalizeCategory(category);
-    return all.filter((item) => item.category === target || item.subcategory?.toLowerCase().includes(category.toLowerCase()));
+  }
+
+  async getCategoryCounts(): Promise<Record<string, number>> {
+    const all = await this.getAllNews();
+    const counts: Record<string, number> = {};
+    for (const c of CATEGORIES) {
+      if (c.id === 'home') counts[c.id] = all.length;
+      else if (c.id === 'breaking') counts[c.id] = all.filter((i) => i.isBreaking).length;
+      else if (c.id === 'trending') counts[c.id] = (await this.getTrending()).length;
+      else if (c.id === 'about' || c.id === 'explainers') counts[c.id] = 0;
+      else counts[c.id] = all.filter((i) => itemMatchesCategory(i, c.id)).length;
+    }
+    return counts;
+  }
+
+  getFeedHealth() {
+    const feeds = Array.from(this.feedHealth.values());
+    return {
+      lastFetch: this.lastFetchTime ? new Date(this.lastFetchTime).toISOString() : null,
+      configured: NEWS_FEEDS.length + 1 + (process.env.GUARDIAN_API_KEY ? 1 : 0),
+      checked: feeds.length,
+      working: feeds.filter((f) => f.ok && f.items > 0).length,
+      failing: feeds.filter((f) => !f.ok).length,
+      empty: feeds.filter((f) => f.ok && f.items === 0).length,
+      feeds,
+    };
   }
 
   async getBreakingNews(): Promise<NewsItem[]> {
@@ -441,6 +626,9 @@ export class NewsService {
   async searchNews(query: string, category?: string): Promise<NewsItem[]> {
     const all = await this.getAllNews();
     const q = query.toLowerCase().trim();
+    const catId = category && category !== 'all' ? resolveCategoryId(category) : null;
+    const catSet =
+      catId && !['home', 'breaking', 'trending', 'about', 'explainers'].includes(catId) ? catId : catId === 'breaking' ? 'breaking' : null;
 
     return all.filter((item) => {
       const matchesQ =
@@ -449,14 +637,10 @@ export class NewsService {
         item.summary.toLowerCase().includes(q) ||
         item.publisher.toLowerCase().includes(q) ||
         item.tags.some((t) => t.toLowerCase().includes(q));
-
-      const matchesCat =
-        !category ||
-        category === 'all' ||
-        item.category === normalizeCategory(category) ||
-        item.subcategory?.toLowerCase().includes(category.toLowerCase());
-
-      return matchesQ && matchesCat;
+      if (!matchesQ) return false;
+      if (!catSet) return true;
+      if (catSet === 'breaking') return !!item.isBreaking;
+      return itemMatchesCategory(item, catSet);
     });
   }
 

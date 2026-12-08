@@ -57,3 +57,132 @@ export const CATEGORIES: CategoryDef[] = [
   { id: 'trending', name: 'Trending Topics', slug: 'trending-topics', group: 'special', description: 'Statistically calculated trending themes across verified wire feeds.' },
   { id: 'about', name: 'About & Editorial Policy', slug: 'about-editorial-policy', group: 'special', description: 'Our transparent verification charter, source standards, and AI methodology.' },
 ];
+
+// ---------------------------------------------------------------------------
+// Single source of truth helpers.
+// Every article produced by the server (item.category) is ALWAYS one of the ids
+// above. Client and server both resolve ids / slugs / legacy names through
+// resolveCategoryId() so they can never drift apart again.
+// ---------------------------------------------------------------------------
+
+export const CATEGORY_IDS: string[] = CATEGORIES.map((c) => c.id);
+
+/** Ids of the individual sport pages (football, cricket, ...). */
+export const SPORT_CATEGORY_IDS: string[] = CATEGORIES.filter((c) => c.sportKey).map((c) => c.id);
+
+/** Ids that are computed / composed by the server and are not stored on articles. */
+export const VIRTUAL_CATEGORY_IDS = ['home', 'breaking', 'trending', 'sports', 'about', 'explainers'];
+
+/** Legacy / alternative names that older code, feeds or URLs may use -> real category id. */
+const CATEGORY_ALIASES: Record<string, string> = {
+  all: 'home',
+  technology: 'tech',
+  'technology-ai': 'tech',
+  ai: 'tech',
+  environment: 'climate',
+  'environment-climate': 'climate',
+  'breaking-news': 'breaking',
+  'live-sports': 'sports',
+  sport: 'sports',
+  soccer: 'football',
+  'formula-1': 'f1',
+  formula1: 'f1',
+  motorsport: 'f1',
+  'american-football': 'american-football',
+  nfl: 'american-football',
+  hockey: 'ice-hockey',
+  mma: 'boxing-mma',
+  boxing: 'boxing-mma',
+  olympics: 'athletics',
+  'politics-government': 'politics',
+  government: 'politics',
+  'elections-public-policy': 'elections',
+  'business-economy': 'business',
+  economy: 'business',
+  'finance-markets': 'finance',
+  markets: 'finance',
+  'science-space': 'science',
+  space: 'science',
+  'health-medicine': 'health',
+  'society-social-issues': 'society',
+  'crime-public-safety': 'crime',
+  'culture-entertainment': 'culture',
+  entertainment: 'culture',
+  'travel-lifestyle': 'travel',
+  'weather-natural-disasters': 'weather',
+  'explainers-research': 'explainers',
+  'trending-topics': 'trending',
+  'about-editorial-policy': 'about',
+  'factchecks': 'fact-checks',
+};
+
+const SLUG_TO_ID: Record<string, string> = Object.fromEntries(CATEGORIES.map((c) => [c.slug, c.id]));
+
+/**
+ * Resolve an id, slug or legacy alias to a real categories.ts id.
+ * Returns null for anything unknown (callers must NOT silently fall back to "world").
+ */
+export function resolveCategoryId(input?: string | null): string | null {
+  if (!input) return null;
+  const key = String(input).trim().toLowerCase().replace(/^\/+|\/+$/g, '');
+  if (!key) return null;
+  if (CATEGORY_IDS.includes(key)) return key;
+  if (SLUG_TO_ID[key]) return SLUG_TO_ID[key];
+  const alias = CATEGORY_ALIASES[key];
+  if (alias && CATEGORY_IDS.includes(alias)) return alias;
+  return null;
+}
+
+export function getCategoryById(id?: string | null): CategoryDef | undefined {
+  const resolved = resolveCategoryId(id);
+  return resolved ? CATEGORIES.find((c) => c.id === resolved) : undefined;
+}
+
+/** Human readable label for any category id/alias (falls back to a prettified id). */
+export function categoryLabel(id?: string | null): string {
+  const def = getCategoryById(id);
+  if (def) return def.name;
+  return (id || '').replace(/-/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
+}
+
+/** Explicit "you may also like" links for the empty-state of a category. */
+const RELATED: Record<string, string[]> = {
+  politics: ['elections', 'international-relations', 'world'],
+  elections: ['politics', 'international-relations', 'world'],
+  business: ['finance', 'tech', 'world'],
+  finance: ['business', 'world'],
+  tech: ['science', 'business'],
+  science: ['tech', 'health', 'climate'],
+  health: ['science', 'society'],
+  climate: ['weather', 'science', 'world'],
+  weather: ['climate', 'world'],
+  society: ['education', 'crime', 'world'],
+  education: ['society', 'science'],
+  crime: ['society', 'world'],
+  'international-relations': ['world', 'politics'],
+  culture: ['travel', 'society'],
+  travel: ['culture', 'weather'],
+  esports: ['tech', 'culture', 'other-sports'],
+  badminton: ['table-tennis', 'tennis', 'other-sports'],
+  'table-tennis': ['badminton', 'tennis', 'other-sports'],
+  volleyball: ['basketball', 'other-sports'],
+  swimming: ['athletics', 'other-sports'],
+};
+
+export function getRelatedCategories(id: string, max = 6): CategoryDef[] {
+  const def = getCategoryById(id);
+  const wanted: string[] = [...(RELATED[def?.id || id] || [])];
+  if (def) {
+    for (const c of CATEGORIES) {
+      if (c.group === def.group && c.id !== def.id && !['home', 'about'].includes(c.id)) wanted.push(c.id);
+    }
+  }
+  wanted.push('world');
+  const out: CategoryDef[] = [];
+  for (const w of wanted) {
+    const c = CATEGORIES.find((x) => x.id === w);
+    if (c && c.id !== def?.id && !out.includes(c)) out.push(c);
+    if (out.length >= max) break;
+  }
+  return out;
+}
