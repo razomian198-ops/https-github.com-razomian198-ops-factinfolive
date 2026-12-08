@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f172a" />
     <script>
       // Defensive window.fetch accessor patch for preview iframe & inspector extension
       (function() {
@@ -38,6 +39,11 @@
     <meta name="twitter:title" content="FactInfoLive – Global News, Live Sports & Science Intelligence" />
     <meta name="twitter:description" content="Authentic global news coverage, real-time sports fixtures and scores, scientific research discoveries, and verified multi-perspective intelligence." />
 
+    <!-- Image CDNs used by news sources -->
+    <link rel="dns-prefetch" href="//ichef.bbci.co.uk">
+    <link rel="dns-prefetch" href="//i.guim.co.uk">
+    <link rel="dns-prefetch" href="//media.npr.org">
+
     <!-- Google Fonts: Playfair Display, Plus Jakarta Sans, JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -60,6 +66,7 @@
   </head>
   <body class="bg-stone-50 dark:bg-slate-950 text-slate-900 dark:text-stone-100 antialiased selection:bg-blue-600 selection:text-white min-h-screen">
     <div id="root"></div>
+    <noscript><p style="padding:1rem">FactInfoLive needs JavaScript to show live news. Please enable JavaScript and reload.</p></noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,4 +1,5 @@
 import express, { Request, Response } from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
@@ -9,6 +10,7 @@ import { sportsService } from './server/services/sportsService.ts';
 import { aiService } from './server/services/aiService.ts';
 import { statusService } from './server/services/statusService.ts';
 import { SportType } from './server/services/types.ts';
+import { pageMetaFor, injectHead } from './server/seo.ts';
 import { editorialStore } from './server/services/editorialStore.ts';
 import { editorialAiService } from './server/services/editorialAiService.ts';
 
@@ -1142,17 +1144,51 @@ ${publishedArticles
     res.json(editorialStore.getAnalyticsSummary());
   });
 
-  // Vite middleware in dev or static files in prod
+  // Vite middleware in dev or static files in prod.
+  // HTML responses get per-page <title>, description, canonical and Open Graph tags so crawlers and link previews
+  // see the right metadata for every category / article URL (the React app keeps them in sync on client navigation).
+  const siteBase = () => (process.env.APP_URL || 'https://factinfolive.org').replace(/\/+$/, '');
+  const metaForRequest = (urlPath: string) =>
+    pageMetaFor(urlPath, (slug) => {
+      try {
+        return editorialStore.getArticleBySlug(slug) as any;
+      } catch {
+        return null;
+      }
+    });
+  const isHtmlNavigation = (req: Request) =>
+    req.method === 'GET' &&
+    !req.path.startsWith('/api/') &&
+    !path.extname(req.path) &&
+    !req.path.startsWith('/@') &&
+    !req.path.startsWith('/node_modules') &&
+    (req.headers.accept || '').includes('text/html');
+
   if (!isProd) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
+    app.use(async (req: Request, res: Response, next: () => void) => {
+      if (!isHtmlNavigation(req)) return next();
+      try {
+        const raw = await fs.promises.readFile(path.resolve(__dirname, 'index.html'), 'utf-8');
+        const html = await vite.transformIndexHtml(req.originalUrl, raw);
+        res.status(200).type('html').send(injectHead(html, metaForRequest(req.path), siteBase()));
+      } catch (err) {
+        next();
+      }
+    });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(path.resolve(__dirname, 'dist')));
-    app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(path.resolve(__dirname, 'dist/index.html'));
+    app.use(express.static(path.resolve(__dirname, 'dist'), { index: false }));
+    app.get('*', async (req: Request, res: Response) => {
+      try {
+        const raw = await fs.promises.readFile(path.resolve(__dirname, 'dist/index.html'), 'utf-8');
+        res.status(200).type('html').send(injectHead(raw, metaForRequest(req.path), siteBase()));
+      } catch {
+        res.sendFile(path.resolve(__dirname, 'dist/index.html'));
+      }
     });
   }
 
