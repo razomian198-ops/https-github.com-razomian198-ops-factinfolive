@@ -1,7 +1,14 @@
 import React, { useState } from 'react';
 import { ExternalLink, CheckCircle2, ChevronRight, Newspaper, ArrowRight } from 'lucide-react';
 import { NewsItem } from '../../server/services/types.ts';
+import { categoryLabel, SPORT_CATEGORY_IDS } from '../data/categories.ts';
 import { SupportedLanguage, TRANSLATIONS } from '../i18n/translations.ts';
+
+function itemMatchesFilter(item: NewsItem, id: string): boolean {
+  const cats = item.categories && item.categories.length ? item.categories : [item.category];
+  if (id === 'sports') return cats.some((c) => c === 'sports' || SPORT_CATEGORY_IDS.includes(c));
+  return cats.includes(id);
+}
 
 interface NewsGridProps {
   currentLanguage: SupportedLanguage;
@@ -28,11 +35,12 @@ export const NewsGrid: React.FC<NewsGridProps> = ({
     { id: 'all', label: 'All News' },
     { id: 'world', label: 'World' },
     { id: 'politics', label: 'Politics' },
+    { id: 'sports', label: 'Sports' },
     { id: 'business', label: 'Economy' },
-    { id: 'technology', label: 'Tech & AI' },
+    { id: 'tech', label: 'Tech & AI' },
     { id: 'science', label: 'Science & Space' },
     { id: 'health', label: 'Health' },
-    { id: 'environment', label: 'Climate' },
+    { id: 'climate', label: 'Climate' },
     { id: 'fact-checks', label: 'Fact Checks' },
   ];
 
@@ -42,7 +50,7 @@ export const NewsGrid: React.FC<NewsGridProps> = ({
 
   const filteredNews = news.filter((item) => {
     if (activeCategoryFilter === 'all') return true;
-    return item.category === activeCategoryFilter;
+    return itemMatchesFilter(item, activeCategoryFilter);
   });
 
   const visibleNews = filteredNews.slice(0, displayCount);
@@ -120,7 +128,7 @@ export const NewsGrid: React.FC<NewsGridProps> = ({
 
                     {/* Category Overlay Tag */}
                     <div className="absolute top-3 left-3 bg-slate-900/80 backdrop-blur-xs text-white text-[11px] font-semibold px-2 py-0.5 rounded uppercase tracking-wider">
-                      {item.category}
+                      {categoryLabel(item.category)}
                     </div>
                   </div>
 

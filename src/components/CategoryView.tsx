@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Newspaper, Trophy, ExternalLink, ChevronRight, AlertCircle, Loader2 } from 'lucide-react';
-import { CATEGORIES, CategoryDef } from '../data/categories.ts';
+import { CATEGORIES, CategoryDef, getCategoryById, getRelatedCategories } from '../data/categories.ts';
 import { NewsItem, SportsFixture, SportsStanding } from '../../server/services/types.ts';
 import { SupportedLanguage, TRANSLATIONS } from '../i18n/translations.ts';
 
@@ -9,6 +9,7 @@ interface CategoryViewProps {
   categoryId: string;
   onBackToHome: () => void;
   onOpenArticle: (item: NewsItem) => void;
+  onSelectCategory?: (catId: string) => void;
   allFixtures: SportsFixture[];
   allStandings: SportsStanding[];
 }
@@ -18,15 +19,17 @@ export const CategoryView: React.FC<CategoryViewProps> = ({
   categoryId,
   onBackToHome,
   onOpenArticle,
+  onSelectCategory,
   allFixtures,
   allStandings,
 }) => {
   const t = TRANSLATIONS[currentLanguage];
   const [news, setNews] = useState<NewsItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   const categoryDef: CategoryDef =
-    CATEGORIES.find((c) => c.id === categoryId) || {
+    getCategoryById(categoryId) || {
       id: categoryId,
       name: categoryId.replace(/-/g, ' ').toUpperCase(),
       slug: categoryId,
@@ -37,9 +40,14 @@ export const CategoryView: React.FC<CategoryViewProps> = ({
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
+    setLoadError(false);
+    setNews([]);
 
-    fetch(`/api/news?category=${encodeURIComponent(categoryDef.id)}`)
-      .then((res) => res.json())
+    fetch(`/api/news?category=${encodeURIComponent(categoryDef.id)}&limit=60`)
+      .then((res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        return res.json();
+      })
       .then((data) => {
         if (isMounted) {
           setNews(data.items || []);
@@ -47,7 +55,10 @@ export const CategoryView: React.FC<CategoryViewProps> = ({
         }
       })
       .catch(() => {
-        if (isMounted) setLoading(false);
+        if (isMounted) {
+          setLoadError(true);
+          setLoading(false);
+        }
       });
 
     return () => {
@@ -56,13 +67,19 @@ export const CategoryView: React.FC<CategoryViewProps> = ({
   }, [categoryId]);
 
   // If this is a sports category, filter relevant fixtures and standings
-  const relevantFixtures = categoryDef.sportKey
+  const isSportsHub = categoryDef.id === 'sports';
+  const relevantFixtures = isSportsHub
+    ? allFixtures
+    : categoryDef.sportKey
     ? allFixtures.filter((f) => f.sport === categoryDef.sportKey)
     : [];
 
-  const relevantStandings = categoryDef.sportKey
+  const relevantStandings = isSportsHub
+    ? allStandings
+    : categoryDef.sportKey
     ? allStandings.filter((s) => s.sport === categoryDef.sportKey)
     : [];
+  const related = getRelatedCategories(categoryDef.id, 6);
 
   return (
     <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8 animate-fade-in">
@@ -91,7 +108,7 @@ export const CategoryView: React.FC<CategoryViewProps> = ({
       </div>
 
       {/* Relevant Sports Center Integration for Sports Categories */}
-      {categoryDef.sportKey && (relevantFixtures.length > 0 || relevantStandings.length > 0) && (
+      {(categoryDef.sportKey || isSportsHub) && (relevantFixtures.length > 0 || relevantStandings.length > 0) && (
         <div className="p-6 bg-stone-50 dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-xl space-y-4">
           <div className="flex items-center gap-2">
             <Trophy className="w-5 h-5 text-blue-600 dark:text-blue-400" />
@@ -195,18 +212,32 @@ export const CategoryView: React.FC<CategoryViewProps> = ({
           <div className="p-8 rounded-xl bg-stone-50 dark:bg-slate-900 border border-stone-200 dark:border-slate-800 text-center space-y-3">
             <AlertCircle className="w-8 h-8 text-slate-400 mx-auto opacity-60" />
             <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              No Direct Real-Time Dispatches for this Department Currently
+              {loadError ? 'The news service could not be reached' : `No verified dispatches in ${categoryDef.name} right now`}
             </h3>
             <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto leading-relaxed">
-              In accordance with our anti-fabrication editorial policy, FactInfoLive does not generate synthetic reports when primary feeds are unavailable. Please check the global wire feed or use our Ask FactInfoLive AI assistant for research synthesis.
+              {loadError
+                ? 'Please try again in a moment.'
+                : 'In accordance with our anti-fabrication editorial policy, FactInfoLive does not generate synthetic reports when none of our source feeds currently carry a story for this department. Try a related department or the latest world news.'}
             </p>
-            <div className="pt-2">
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
               <button
-                onClick={onBackToHome}
+                onClick={() => (onSelectCategory ? onSelectCategory('world') : onBackToHome())}
                 className="px-4 py-2 bg-slate-900 dark:bg-stone-100 text-white dark:text-slate-900 rounded-lg text-xs font-semibold hover:bg-slate-800 transition-colors cursor-pointer"
               >
-                Return to World Wire
+                Latest World News
               </button>
+              {onSelectCategory &&
+                related
+                  .filter((r) => r.id !== 'world')
+                  .map((r) => (
+                    <button
+                      key={r.id}
+                      onClick={() => onSelectCategory(r.id)}
+                      className="px-3 py-2 border border-stone-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-medium hover:border-blue-500 transition-colors cursor-pointer"
+                    >
+                      {r.name}
+                    </button>
+                  ))}
             </div>
           </div>
         )}

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, ArrowRight, Grid, Trophy, Atom, Globe, Shield } from 'lucide-react';
 import { CATEGORIES } from '../data/categories.ts';
 import { SupportedLanguage, TRANSLATIONS } from '../i18n/translations.ts';
@@ -17,6 +17,22 @@ export const AllTopicsModal: React.FC<AllTopicsModalProps> = ({
   onSelectCategory,
 }) => {
   const t = TRANSLATIONS[currentLanguage];
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
+
+  // Real per-category article counts, so we don't advertise departments that have no stories at all.
+  useEffect(() => {
+    if (!isOpen) return;
+    let alive = true;
+    fetch('/api/news/categories')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (alive && d?.counts && (d.counts.home || 0) > 0) setCounts(d.counts);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -45,7 +61,7 @@ export const AllTopicsModal: React.FC<AllTopicsModalProps> = ({
         <div className="flex items-center justify-between p-5 border-b border-stone-200 dark:border-slate-800 bg-stone-50/50 dark:bg-slate-950/50">
           <div>
             <h2 className="text-xl font-bold font-editorial text-slate-950 dark:text-white">
-              FactInfoLive Full Topic Directory ({CATEGORIES.length} Categories)
+              FactInfoLive Full Topic Directory
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Select any department to view dedicated dispatches, verified datasets, and telemetry.
@@ -61,7 +77,12 @@ export const AllTopicsModal: React.FC<AllTopicsModalProps> = ({
 
         <div className="p-6 max-h-[75vh] overflow-y-auto space-y-8">
           {groups.map((group) => {
-            const items = CATEGORIES.filter((c) => c.group === group.id);
+            const items = CATEGORIES.filter(
+              (c) =>
+                c.group === group.id &&
+                // hide wire departments that currently have no stories (sports keep fixtures, special/editorial stay)
+                !(counts && ['news', 'science', 'society'].includes(c.group) && !['home', 'explainers', 'about'].includes(c.id) && (counts[c.id] ?? 0) === 0)
+            );
             const Icon = group.icon;
 
             return (
@@ -83,6 +104,9 @@ export const AllTopicsModal: React.FC<AllTopicsModalProps> = ({
                       <div>
                         <span className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-stone-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 block transition-colors">
                           {cat.name}
+                          {counts && counts[cat.id] > 0 && !['home', 'about', 'explainers'].includes(cat.id) && (
+                            <span className="ml-1.5 text-[10px] font-normal text-slate-400">{counts[cat.id]}</span>
+                          )}
                         </span>
                         <span className="text-[11px] text-slate-500 line-clamp-2 mt-1 leading-normal">
                           {cat.description}

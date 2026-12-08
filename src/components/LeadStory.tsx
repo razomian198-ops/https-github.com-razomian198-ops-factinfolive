@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ExternalLink, Radio, CheckCircle2, ChevronRight, Image as ImageIcon } from 'lucide-react';
+import { categoryLabel } from '../data/categories.ts';
 import { NewsItem } from '../../server/services/types.ts';
 
 interface LeadStoryProps {
@@ -32,7 +33,7 @@ export const LeadStory: React.FC<LeadStoryProps> = ({ story, onOpenArticle, onOp
             {/* Unboxed Metadata Header */}
             <div className="flex items-center flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400 mb-4">
               <span className="font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                {story.category.toUpperCase()}
+                {categoryLabel(story.category).toUpperCase()}
               </span>
               <span aria-hidden="true">·</span>
               <span>{story.publisher}</span>

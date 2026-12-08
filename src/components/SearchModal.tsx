@@ -1,3 +1,4 @@
+import { categoryLabel } from '../data/categories.ts';
 import React, { useState, useEffect } from 'react';
 import { Search, X, Loader2, ArrowRight, Newspaper, Trophy } from 'lucide-react';
 import { NewsItem, SportsFixture } from '../../server/services/types.ts';
@@ -114,7 +115,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                           <div className="pr-3">
                             <div className="flex items-center gap-2 text-[11px] text-slate-500 mb-1">
                               <span className="font-semibold text-blue-600 dark:text-blue-400 uppercase">
-                                {item.category}
+                                {categoryLabel(item.category)}
                               </span>
                               <span aria-hidden="true">·</span>
                               <span>{item.publisher}</span>

@@ -1,3 +1,4 @@
+import { categoryLabel } from '../data/categories.ts';
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
@@ -277,7 +278,7 @@ export const EditorialSectionView: React.FC<EditorialSectionViewProps> = ({
                             referrerPolicy="no-referrer"
                           />
                           <div className="absolute top-3 left-3 bg-slate-900/80 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">
-                            {item.category}
+                            {categoryLabel(item.category)}
                           </div>
                         </div>
                       )}
