@@ -153,7 +153,7 @@ export const BlogDetailView: React.FC<BlogDetailViewProps> = ({
           <div className="text-xs text-slate-500 font-tabular space-y-0.5 text-right">
             <div>Published: {new Date(article.publishedAt || article.updatedAt).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}</div>
             {article.updatedAt && (
-              <div className="text-[11px] text-slate-400">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
                 Last reviewed: {new Date(article.updatedAt).toLocaleDateString()}
               </div>
             )}
@@ -408,14 +408,14 @@ export const BlogDetailView: React.FC<BlogDetailViewProps> = ({
                 className="p-4 rounded-xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-500 transition-colors cursor-pointer flex flex-col justify-between"
               >
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400 block mb-1">
+                  <span className="text-[11px] uppercase font-bold text-blue-600 dark:text-blue-400 block mb-1">
                     {rel.type}
                   </span>
                   <h4 className="text-sm font-bold font-editorial text-slate-900 dark:text-white line-clamp-2">
                     {rel.title}
                   </h4>
                 </div>
-                <div className="text-[11px] text-slate-400 mt-3 font-tabular">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-3 font-tabular">
                   {rel.readingTimeMinutes} min read · {rel.author.name}
                 </div>
               </div>

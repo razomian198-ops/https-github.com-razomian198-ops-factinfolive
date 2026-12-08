@@ -8,6 +8,13 @@ interface AdBannerProps {
 
 export const AdBanner: React.FC<AdBannerProps> = ({ slot, className = '' }) => {
   const [settings, setSettings] = useState<DisplayAdSettings | null>(null);
+  const [dismissed, setDismissed] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(`ad-dismissed-${slot}`) === '1';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     fetch('/api/monetization/settings')
@@ -20,44 +27,38 @@ export const AdBanner: React.FC<AdBannerProps> = ({ slot, className = '' }) => {
       .catch(() => {});
   }, []);
 
-  if (!settings || !settings.enabled || !settings.slots[slot]) {
+  // Only ever render a REAL, configured ad. Test-mode / "awaiting credentials" placeholders are never shown to readers.
+  const isConfigured = Boolean(settings?.adClient && settings.adClient.startsWith('ca-pub-'));
+  if (!settings || !settings.enabled || !settings.slots[slot] || !isConfigured || settings.testMode || dismissed) {
     return null;
   }
 
-  // If in test mode or ad client is not configured, show clean placeholder conforming to guidelines
-  const isConfigured = Boolean(settings.adClient && settings.adClient.startsWith('ca-pub-'));
-
   return (
-    <div className={`my-4 text-center ${className}`}>
-      <div className="text-[10px] uppercase font-semibold text-slate-400 tracking-wider mb-1">
-        Advertisement · Ethical Placement
+    <aside className={`my-4 text-center ${className}`} aria-label="Advertisement">
+      <div className="flex items-center justify-center gap-2 text-[11px] uppercase font-semibold text-slate-500 dark:text-slate-400 tracking-wider mb-1">
+        <span>Advertisement</span>
+        <button
+          onClick={() => {
+            setDismissed(true);
+            try {
+              sessionStorage.setItem(`ad-dismissed-${slot}`, '1');
+            } catch {
+              /* ignore */
+            }
+          }}
+          className="min-h-11 px-2 normal-case font-medium underline cursor-pointer"
+        >
+          Hide
+        </button>
       </div>
-      <div className="border border-dashed border-stone-300 dark:border-slate-700 rounded-lg p-4 bg-stone-50 dark:bg-slate-900/40 text-xs text-slate-500 flex flex-col items-center justify-center min-h-[90px]">
-        {isConfigured && !settings.testMode ? (
-          <div className="w-full">
-            {/* Real AdSense tag slot configured */}
-            <ins
-              className="adsbygoogle"
-              style={{ display: 'block', textAlign: 'center' }}
-              data-ad-client={settings.adClient}
-              data-ad-slot={slot}
-              data-ad-format="auto"
-              data-full-width-responsive="true"
-            />
-          </div>
-        ) : (
-          <div className="space-y-1">
-            <span className="font-semibold text-slate-700 dark:text-slate-300">
-              Reserved Ad Placement ({slot.replace(/([A-Z])/g, ' $1').toLowerCase()})
-            </span>
-            <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
-              {settings.testMode
-                ? 'Monetization Test Mode Active. Live provider script is withheld until official Google AdSense account approval.'
-                : 'Awaiting provider credentials in Admin Dashboard > Revenue & Growth.'}
-            </p>
-          </div>
-        )}
-      </div>
-    </div>
+      <ins
+        className="adsbygoogle"
+        style={{ display: 'block', textAlign: 'center' }}
+        data-ad-client={settings.adClient}
+        data-ad-slot={slot}
+        data-ad-format="auto"
+        data-full-width-responsive="true"
+      />
+    </aside>
   );
 };

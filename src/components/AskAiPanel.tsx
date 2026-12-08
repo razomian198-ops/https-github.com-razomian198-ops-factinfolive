@@ -133,7 +133,7 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ currentLanguage }) => {
               type="button"
               onClick={() => handleAsk(p)}
               disabled={loading}
-              className="px-2.5 py-1 bg-slate-800/80 hover:bg-slate-800 text-slate-300 rounded-md border border-slate-700/60 transition-colors cursor-pointer truncate max-w-xs text-[11px]"
+              className="px-3 min-h-11 bg-slate-800/80 hover:bg-slate-800 text-slate-200 rounded-md border border-slate-700/60 transition-colors cursor-pointer truncate max-w-xs text-xs"
             >
               {p}
             </button>
@@ -235,7 +235,7 @@ export const AskAiPanel: React.FC<AskAiPanelProps> = ({ currentLanguage }) => {
                     key={i}
                     onClick={() => handleAsk(followUp)}
                     disabled={loading}
-                    className="text-left text-xs bg-slate-800 hover:bg-slate-700/80 text-blue-300 px-3 py-1.5 rounded-lg border border-slate-700/60 transition-colors cursor-pointer"
+                    className="text-start text-sm bg-slate-800 hover:bg-slate-700/80 text-blue-300 px-3 min-h-11 rounded-lg border border-slate-700/60 transition-colors cursor-pointer"
                   >
                     → {followUp}
                   </button>

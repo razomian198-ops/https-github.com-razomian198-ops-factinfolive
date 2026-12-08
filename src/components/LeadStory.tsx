@@ -32,7 +32,7 @@ export const LeadStory: React.FC<LeadStoryProps> = ({ story, onOpenArticle, onOp
           <div>
             {/* Unboxed Metadata Header */}
             <div className="flex items-center flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400 mb-4">
-              <span className="font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+              <span className="font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
                 {categoryLabel(story.category).toUpperCase()}
               </span>
               <span aria-hidden="true">·</span>
@@ -58,12 +58,15 @@ export const LeadStory: React.FC<LeadStoryProps> = ({ story, onOpenArticle, onOp
             </div>
 
             {/* Headline */}
-            <h1
-              onClick={() => onOpenArticle(story)}
-              className="text-2xl sm:text-3xl lg:text-4xl font-serif font-bold text-slate-950 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer transition-colors leading-tight mb-4"
-            >
-              {story.title}
-            </h1>
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-bold leading-tight mb-4">
+              <button
+                type="button"
+                onClick={() => onOpenArticle(story)}
+                className="text-start text-slate-950 dark:text-white hover:text-blue-700 dark:hover:text-blue-300 cursor-pointer transition-colors"
+              >
+                {story.title}
+              </button>
+            </h2>
 
             {/* Factual Summary */}
             <p className="text-base sm:text-lg text-slate-700 dark:text-slate-300 leading-relaxed font-sans mb-6">
@@ -76,16 +79,16 @@ export const LeadStory: React.FC<LeadStoryProps> = ({ story, onOpenArticle, onOp
             <div className="flex items-center gap-3">
               <button
                 onClick={() => onOpenArticle(story)}
-                className="inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 cursor-pointer text-sm font-semibold"
+                className="inline-flex items-center gap-1.5 text-blue-700 dark:text-blue-300 hover:underline cursor-pointer text-sm font-semibold min-h-11"
               >
-                <span>Read Full Intelligence Dossier</span>
-                <ChevronRight className="w-4 h-4" />
+                <span>Read the story</span>
+                <ChevronRight className="w-4 h-4 rtl:rotate-180" />
               </button>
 
               {onOpenSummary && (
                 <button
                   onClick={() => onOpenSummary(story)}
-                  className="px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 font-semibold text-xs flex items-center gap-1 cursor-pointer transition-colors"
+                  className="px-3 min-h-11 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 font-semibold text-sm flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   <span>30s Summary</span>
                 </button>
@@ -96,39 +99,43 @@ export const LeadStory: React.FC<LeadStoryProps> = ({ story, onOpenArticle, onOp
               href={story.url}
               target="_blank"
               rel="noreferrer"
-              className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 transition-colors"
+              className="text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 min-h-11 text-sm transition-colors"
             >
-              <span>Original Wire Source: {story.publisher}</span>
+              <span>Source: {story.publisher}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>
         </div>
 
         {/* Right Column: Visual Presentation (5 cols) */}
-        <div className="lg:col-span-5 relative bg-stone-100 dark:bg-slate-950 min-h-[260px] sm:min-h-[340px] flex items-center justify-center overflow-hidden">
+        <div className="order-first lg:order-last lg:col-span-5 relative bg-stone-100 dark:bg-slate-950 aspect-[16/9] lg:aspect-auto lg:min-h-[340px] flex items-center justify-center overflow-hidden">
           {imageUrl && !imageFailed ? (
             <img
               src={imageUrl}
-              alt={story.title}
+              alt=""
+              width={800}
+              height={450}
+              fetchPriority="high"
+              decoding="async"
               onError={() => setImageFailed(true)}
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover min-h-full"
+              className="w-full h-full object-cover absolute inset-0"
             />
           ) : (
             // Zero-broken-image fallback container
-            <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-gradient-to-br from-slate-100 to-stone-200 dark:from-slate-900 dark:to-slate-950 text-slate-400">
+            <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-gradient-to-br from-slate-100 to-stone-200 dark:from-slate-900 dark:to-slate-950 text-slate-500 dark:text-slate-400">
               <ImageIcon className="w-12 h-12 mb-2 stroke-1" />
-              <span className="text-xs font-serif italic text-center max-w-xs text-slate-500">
+              <span className="text-sm font-medium text-center max-w-xs text-slate-600 dark:text-slate-300">
                 {story.publisher}
               </span>
             </div>
           )}
 
-          {/* Image Attribution Scrim */}
-          <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-3 text-[11px] text-stone-200 flex items-center justify-between pointer-events-none">
-            <span className="truncate">{story.imageAttribution || `Sourced by ${story.publisher}`}</span>
-            <span className="font-tabular shrink-0 text-stone-400 uppercase text-[10px] tracking-wider ml-2">Documentary Archive</span>
-          </div>
+          {imageUrl && !imageFailed && (
+            <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-3 text-xs text-stone-100 pointer-events-none">
+              <span className="truncate block">{story.imageAttribution || `Image: ${story.publisher}`}</span>
+            </div>
+          )}
         </div>
       </div>
     </section>

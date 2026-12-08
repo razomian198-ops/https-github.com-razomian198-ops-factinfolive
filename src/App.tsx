@@ -1,22 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Header } from './components/Header.tsx';
 import { LeadStory } from './components/LeadStory.tsx';
 import { LiveSportsCenter } from './components/LiveSportsCenter.tsx';
 import { NewsGrid } from './components/NewsGrid.tsx';
-import { AskAiPanel } from './components/AskAiPanel.tsx';
-import { ArticleModal } from './components/ArticleModal.tsx';
-import { SearchModal } from './components/SearchModal.tsx';
-import { ProviderStatusModal } from './components/ProviderStatusModal.tsx';
-import { EditorialPolicyView } from './components/EditorialPolicyView.tsx';
-import { CategoryView } from './components/CategoryView.tsx';
-import { AllTopicsModal } from './components/AllTopicsModal.tsx';
-import { EditorialSectionView } from './components/EditorialSectionView.tsx';
-import { BlogDetailView } from './components/BlogDetailView.tsx';
-import { StructuredSummaryModal } from './components/StructuredSummaryModal.tsx';
-import { EditorialAdminModal } from './components/EditorialAdminModal.tsx';
-import { AdminDashboard } from './components/AdminDashboard.tsx';
-import { SupporterModal } from './components/SupporterModal.tsx';
-import { SponsorshipModal } from './components/SponsorshipModal.tsx';
 import { AdBanner } from './components/AdBanner.tsx';
 import { Footer } from './components/Footer.tsx';
 import {
@@ -28,6 +14,25 @@ import {
 import { SupportedLanguage } from './i18n/translations.ts';
 import { getCategoryById, resolveCategoryId } from './data/categories.ts';
 import { Loader2 } from 'lucide-react';
+import { NewsCard } from './components/NewsCard.tsx';
+import { PageSkeleton, ErrorPanel } from './components/Skeletons.tsx';
+import { usePageMeta } from './hooks/usePageMeta.ts';
+
+// Heavy / rarely used parts are code-split and only downloaded when needed
+const AskAiPanel = lazy(() => import('./components/AskAiPanel.tsx').then((m) => ({ default: m.AskAiPanel })));
+const ArticleModal = lazy(() => import('./components/ArticleModal.tsx').then((m) => ({ default: m.ArticleModal })));
+const SearchModal = lazy(() => import('./components/SearchModal.tsx').then((m) => ({ default: m.SearchModal })));
+const ProviderStatusModal = lazy(() => import('./components/ProviderStatusModal.tsx').then((m) => ({ default: m.ProviderStatusModal })));
+const EditorialPolicyView = lazy(() => import('./components/EditorialPolicyView.tsx').then((m) => ({ default: m.EditorialPolicyView })));
+const CategoryView = lazy(() => import('./components/CategoryView.tsx').then((m) => ({ default: m.CategoryView })));
+const AllTopicsModal = lazy(() => import('./components/AllTopicsModal.tsx').then((m) => ({ default: m.AllTopicsModal })));
+const EditorialSectionView = lazy(() => import('./components/EditorialSectionView.tsx').then((m) => ({ default: m.EditorialSectionView })));
+const BlogDetailView = lazy(() => import('./components/BlogDetailView.tsx').then((m) => ({ default: m.BlogDetailView })));
+const StructuredSummaryModal = lazy(() => import('./components/StructuredSummaryModal.tsx').then((m) => ({ default: m.StructuredSummaryModal })));
+const EditorialAdminModal = lazy(() => import('./components/EditorialAdminModal.tsx').then((m) => ({ default: m.EditorialAdminModal })));
+const AdminDashboard = lazy(() => import('./components/AdminDashboard.tsx').then((m) => ({ default: m.AdminDashboard })));
+const SupporterModal = lazy(() => import('./components/SupporterModal.tsx').then((m) => ({ default: m.SupporterModal })));
+const SponsorshipModal = lazy(() => import('./components/SponsorshipModal.tsx').then((m) => ({ default: m.SponsorshipModal })));
 
 const EDITORIAL_SECTIONS = [
   'latest-news',
@@ -69,6 +74,8 @@ export default function App() {
   const [fixtures, setFixtures] = useState<SportsFixture[]>([]);
   const [standings, setStandings] = useState<SportsStanding[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [newsError, setNewsError] = useState<boolean>(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>('all');
   const [selectedArticle, setSelectedArticle] = useState<NewsItem | null>(null);
 
@@ -120,6 +127,12 @@ export default function App() {
     }
   }, [isDarkMode]);
 
+  // Language + text direction on <html> (RTL for Urdu / Arabic)
+  useEffect(() => {
+    document.documentElement.lang = currentLanguage;
+    document.documentElement.dir = currentLanguage === 'ur' || currentLanguage === 'ar' ? 'rtl' : 'ltr';
+  }, [currentLanguage]);
+
   // Initial Data Fetch
   useEffect(() => {
     let isMounted = true;
@@ -127,6 +140,7 @@ export default function App() {
     async function loadInitialData() {
       try {
         setLoading(true);
+        setNewsError(false);
         const [newsRes, breakingRes, sportsRes, standingsRes] = await Promise.allSettled([
           fetch('/api/news').then((r) => r.json()),
           fetch('/api/news/breaking').then((r) => r.json()),
@@ -138,6 +152,8 @@ export default function App() {
 
         if (newsRes.status === 'fulfilled' && newsRes.value?.items) {
           setNews(newsRes.value.items);
+        } else {
+          setNewsError(true);
         }
         if (breakingRes.status === 'fulfilled' && Array.isArray(breakingRes.value)) {
           setBreakingNews(breakingRes.value);
@@ -160,7 +176,7 @@ export default function App() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   // Fetch individual blog/explainer article when selectedBlogSlug changes
   useEffect(() => {
@@ -193,10 +209,31 @@ export default function App() {
       });
   }, [selectedBlogSlug]);
 
+  // Per-page SEO tags (title, description, canonical, OG)
+  const metaDef = getCategoryById(activeCategory);
+  const editorialTitle = EDITORIAL_SECTIONS.includes(activeCategory)
+    ? activeCategory.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+    : undefined;
+  usePageMeta(
+    isAdminRoute
+      ? { title: 'Admin', description: 'Administration', path: '/admin' }
+      : selectedBlogSlug && activeBlogArticle
+      ? {
+          title: activeBlogArticle.title,
+          description: activeBlogArticle.subtitle || activeBlogArticle.content?.slice(0, 200),
+          path: `/article/${selectedBlogSlug}`,
+          type: 'article',
+        }
+      : activeCategory === 'home'
+      ? { path: '/' }
+      : { title: metaDef?.name || editorialTitle, description: metaDef?.description, path: pathForCategory(activeCategory) }
+  );
+
   // If user navigated to /admin, render the full Admin Dashboard
   if (isAdminRoute) {
     return (
       <div className="min-h-screen bg-stone-50 dark:bg-slate-950 text-slate-900 dark:text-stone-100 flex flex-col font-sans transition-colors duration-200">
+        <Suspense fallback={<div className="p-10"><PageSkeleton /></div>}>
         <AdminDashboard
           currentLanguage={currentLanguage}
           onBackToHome={() => {
@@ -212,6 +249,7 @@ export default function App() {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         />
+        </Suspense>
       </div>
     );
   }
@@ -232,9 +270,11 @@ export default function App() {
 
   // Prefer a lead story that has a real photo from its source; fall back to the newest item.
   const leadStory = news.length > 0 ? news.slice(0, 8).find((n) => n.imageUrl) || news[0] : null;
+  const scienceStories = news.filter((n) => n.category === 'science' && n.id !== leadStory?.id).slice(0, 3);
 
   return (
     <div className="min-h-screen bg-stone-50 dark:bg-slate-950 text-slate-900 dark:text-stone-100 flex flex-col font-sans transition-colors duration-200">
+      <a href="#main-content" className="skip-link">Skip to main content</a>
       {/* Primary Masthead & Navigation */}
       <Header
         currentLanguage={currentLanguage}
@@ -257,18 +297,12 @@ export default function App() {
       />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10 sm:space-y-12">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-7xl w-full mx-auto outline-none px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10 sm:space-y-12">
         {/* Ethical Ad Banner: Header Billboard (Renders only if enabled by admin in Revenue settings) */}
         <AdBanner slot="headerBillboard" className="w-full" />
 
-        {loading ? (
-          <div className="flex flex-col items-center justify-center py-32 space-y-4">
-            <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
-            <p className="text-sm font-medium text-slate-500">
-              Synchronizing authentic global dispatches &amp; live telemetry...
-            </p>
-          </div>
-        ) : selectedBlogSlug ? (
+        <Suspense fallback={<PageSkeleton />}>
+        {selectedBlogSlug ? (
           /* View Individual Blog / Deep Explainer / Research Article */
           loadingBlogArticle ? (
             <div className="flex items-center justify-center py-32 text-blue-600">
@@ -327,7 +361,7 @@ export default function App() {
             onBackToHome={() => navigateCategory('home')}
           />
         ) : activeCategory !== 'home' ? (
-          /* Reusable Category Page for any of the 42 categories */
+          /* Reusable Category Page for any category */
           <CategoryView
             currentLanguage={currentLanguage}
             categoryId={activeCategory}
@@ -339,7 +373,25 @@ export default function App() {
           />
         ) : (
           /* Home Page Experience */
+          loading ? (
+            <PageSkeleton />
+          ) : (
           <>
+            <h1 className="sr-only">FactInfoLive – global news, live sports and science, with sources on every story</h1>
+            {newsError && news.length === 0 && (
+              <ErrorPanel
+                title="News feed is unavailable right now"
+                message="We could not reach the news service. Your connection may be down, or the service is restarting."
+                onRetry={() => setReloadKey((k) => k + 1)}
+              />
+            )}
+            {!newsError && news.length === 0 && (
+              <ErrorPanel
+                title="No stories available yet"
+                message="Our source feeds returned nothing just now. We never invent stories, so please try again in a minute."
+                onRetry={() => setReloadKey((k) => k + 1)}
+              />
+            )}
             {/* A. Lead Story */}
             {leadStory && (
               <LeadStory
@@ -348,6 +400,16 @@ export default function App() {
                 onOpenSummary={(story) => setSelectedSummaryStory(story)}
               />
             )}
+
+            {/* D. Latest World News Feed Grid */}
+            {news.length > 0 && <NewsGrid
+              currentLanguage={currentLanguage}
+              news={news.filter((n) => n.id !== leadStory?.id)}
+              activeCategoryFilter={activeCategoryFilter}
+              onFilterChange={setActiveCategoryFilter}
+              onOpenArticle={(item) => setSelectedArticle(item)}
+              onOpenSummary={(item) => setSelectedSummaryStory(item)}
+            />}
 
             {/* B. Live Sports Center */}
             <LiveSportsCenter
@@ -362,78 +424,36 @@ export default function App() {
             {/* C. Ask FactInfoLive AI Assistant */}
             <AskAiPanel currentLanguage={currentLanguage} />
 
-            {/* D. Latest World News Feed Grid */}
-            <NewsGrid
-              currentLanguage={currentLanguage}
-              news={news}
-              activeCategoryFilter={activeCategoryFilter}
-              onFilterChange={setActiveCategoryFilter}
-              onOpenArticle={(item) => setSelectedArticle(item)}
-              onOpenSummary={(item) => setSelectedSummaryStory(item)}
-            />
-
-            {/* E. Departmental Focus: Science & Space Highlights */}
-            <section className="bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-xl p-6 sm:p-8">
-              <div className="flex items-center justify-between pb-4 border-b border-stone-200 dark:border-slate-800 mb-6">
-                <div>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                    Scientific Discovery Desk
-                  </div>
-                  <h2 className="text-xl sm:text-2xl font-bold font-editorial text-slate-950 dark:text-white mt-1">
-                    Astrophysics, Space &amp; Deep Tech Verification
+            {/* E. Science & Space desk: latest real science stories from our feeds (hidden when there are none) */}
+            {scienceStories.length > 0 && (
+              <section className="space-y-4" aria-labelledby="science-desk-title">
+                <div className="flex items-center justify-between gap-3 pb-3 border-b border-stone-200 dark:border-slate-800">
+                  <h2 id="science-desk-title" className="text-xl sm:text-2xl font-bold font-editorial text-slate-950 dark:text-white">
+                    Science &amp; Space
                   </h2>
+                  <button
+                    onClick={() => navigateCategory('science')}
+                    className="min-h-11 text-sm font-semibold text-blue-700 dark:text-blue-300 hover:underline cursor-pointer"
+                  >
+                    All science stories →
+                  </button>
                 </div>
-                <button
-                  onClick={() => navigateCategory('deep-explainers')}
-                  className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                >
-                  Explore Deep Explainers →
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-                <div className="rounded-lg overflow-hidden aspect-video bg-stone-100 dark:bg-slate-950 relative">
-                  <img
-                    src="/src/assets/images/science_discovery_lab_1792529244932.jpg"
-                    alt="Science Discovery Telemetry"
-                    className="w-full h-full object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                  <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 to-transparent p-3 text-[11px] text-stone-200">
-                    Observatory telemetry workspace · James Webb Space Telescope Analysis
-                  </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+                  {scienceStories.map((item) => (
+                    <NewsCard
+                      key={item.id}
+                      item={item}
+                      onOpenArticle={(it) => setSelectedArticle(it)}
+                      onOpenSummary={(it) => setSelectedSummaryStory(it)}
+                    />
+                  ))}
                 </div>
-
-                <div className="space-y-3">
-                  <div className="text-xs text-slate-500 font-medium">NASA / ESA Astrophysical Database · Peer-Reviewed</div>
-                  <h3 className="text-lg sm:text-xl font-bold font-editorial text-slate-900 dark:text-white">
-                    Spectroscopic Telemetry Confirms Atmospheric Water Vapor Signatures on Sub-Neptune Exoplanet
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-sans">
-                    Astronomers cross-referencing NIRSpec data confirm distinct methane and water molecular absorption bands in the habitable zone. FactInfoLive verifies raw observational data directly against open astrophysics repositories.
-                  </p>
-                  <div className="pt-2 flex items-center gap-3">
-                    <button
-                      onClick={() => setSelectedBlogSlug('jwst-k2-18b-atmospheric-water-vapor-summary')}
-                      className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                    >
-                      Read Full Exoplanet Dossier →
-                    </button>
-                    <button
-                      onClick={() => {
-                        const sciStory = news.find((n) => n.category === 'science') || leadStory;
-                        if (sciStory) setSelectedSummaryStory(sciStory);
-                      }}
-                      className="text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
-                    >
-                      30s Intelligence Summary
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </section>
+              </section>
+            )}
           </>
+          )
         )}
+        </Suspense>
       </main>
 
       {/* Broadsheet Footer */}
@@ -450,59 +470,73 @@ export default function App() {
         onOpenSponsorshipModal={() => setIsSponsorshipModalOpen(true)}
       />
 
-      {/* Modals */}
-      <ArticleModal
-        currentLanguage={currentLanguage}
-        article={selectedArticle}
-        onClose={() => setSelectedArticle(null)}
-      />
+      {/* Modals: mounted (and downloaded) only when opened */}
+      <Suspense fallback={null}>
+        {selectedArticle && (
+          <ArticleModal currentLanguage={currentLanguage} article={selectedArticle} onClose={() => setSelectedArticle(null)} />
+        )}
 
-      <StructuredSummaryModal
-        currentLanguage={currentLanguage}
-        story={selectedSummaryStory}
-        onClose={() => setSelectedSummaryStory(null)}
-      />
+        {selectedSummaryStory && (
+          <StructuredSummaryModal
+            currentLanguage={currentLanguage}
+            story={selectedSummaryStory}
+            onClose={() => setSelectedSummaryStory(null)}
+          />
+        )}
 
-      <SearchModal
-        currentLanguage={currentLanguage}
-        isOpen={isSearchOpen}
-        onClose={() => setIsSearchOpen(false)}
-        onOpenArticle={(item) => setSelectedArticle(item)}
-      />
+        {isSearchOpen && (
+          <SearchModal
+            currentLanguage={currentLanguage}
+            isOpen={isSearchOpen}
+            onClose={() => setIsSearchOpen(false)}
+            onOpenArticle={(item) => setSelectedArticle(item)}
+          />
+        )}
 
-      <ProviderStatusModal
-        currentLanguage={currentLanguage}
-        isOpen={isStatusModalOpen}
-        onClose={() => setIsStatusModalOpen(false)}
-      />
+        {isStatusModalOpen && (
+          <ProviderStatusModal
+            currentLanguage={currentLanguage}
+            isOpen={isStatusModalOpen}
+            onClose={() => setIsStatusModalOpen(false)}
+          />
+        )}
 
-      <AllTopicsModal
-        currentLanguage={currentLanguage}
-        isOpen={isAllTopicsOpen}
-        onClose={() => setIsAllTopicsOpen(false)}
-        onSelectCategory={navigateCategory}
-      />
+        {isAllTopicsOpen && (
+          <AllTopicsModal
+            currentLanguage={currentLanguage}
+            isOpen={isAllTopicsOpen}
+            onClose={() => setIsAllTopicsOpen(false)}
+            onSelectCategory={navigateCategory}
+          />
+        )}
 
-      <EditorialAdminModal
-        currentLanguage={currentLanguage}
-        isOpen={isAdminModalOpen}
-        onClose={() => setIsAdminModalOpen(false)}
-        onArticlePublished={(art) => {
-          setSelectedBlogSlug(art.slug);
-        }}
-      />
+        {isAdminModalOpen && (
+          <EditorialAdminModal
+            currentLanguage={currentLanguage}
+            isOpen={isAdminModalOpen}
+            onClose={() => setIsAdminModalOpen(false)}
+            onArticlePublished={(art) => {
+              setSelectedBlogSlug(art.slug);
+            }}
+          />
+        )}
 
-      <SupporterModal
-        currentLanguage={currentLanguage}
-        isOpen={isSupporterModalOpen}
-        onClose={() => setIsSupporterModalOpen(false)}
-      />
+        {isSupporterModalOpen && (
+          <SupporterModal
+            currentLanguage={currentLanguage}
+            isOpen={isSupporterModalOpen}
+            onClose={() => setIsSupporterModalOpen(false)}
+          />
+        )}
 
-      <SponsorshipModal
-        currentLanguage={currentLanguage}
-        isOpen={isSponsorshipModalOpen}
-        onClose={() => setIsSponsorshipModalOpen(false)}
-      />
+        {isSponsorshipModalOpen && (
+          <SponsorshipModal
+            currentLanguage={currentLanguage}
+            isOpen={isSponsorshipModalOpen}
+            onClose={() => setIsSponsorshipModalOpen(false)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

@@ -220,7 +220,7 @@ export const EditorialSectionView: React.FC<EditorialSectionViewProps> = ({
         {/* Search & Topic Filters */}
         <div className="pt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+            <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 top-3" />
             <input
               type="text"
               value={search}
@@ -251,7 +251,7 @@ export const EditorialSectionView: React.FC<EditorialSectionViewProps> = ({
       {/* Main List Content */}
       <div>
         {loading ? (
-          <div className="flex items-center justify-center py-24 text-slate-400">
+          <div className="flex items-center justify-center py-24 text-slate-500 dark:text-slate-400">
             <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
           </div>
         ) : isWireSection ? (
@@ -277,7 +277,7 @@ export const EditorialSectionView: React.FC<EditorialSectionViewProps> = ({
                             loading="lazy"
                             referrerPolicy="no-referrer"
                           />
-                          <div className="absolute top-3 left-3 bg-slate-900/80 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">
+                          <div className="absolute top-3 left-3 bg-slate-900/80 backdrop-blur-xs text-white text-[11px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">
                             {categoryLabel(item.category)}
                           </div>
                         </div>
@@ -339,7 +339,7 @@ export const EditorialSectionView: React.FC<EditorialSectionViewProps> = ({
             </div>
           ) : (
             <div className="p-10 rounded-xl bg-stone-50 dark:bg-slate-900 border border-stone-200 dark:border-slate-800 text-center space-y-3">
-              <Radio className="w-8 h-8 text-slate-400 mx-auto opacity-60" />
+              <Radio className="w-8 h-8 text-slate-500 dark:text-slate-400 mx-auto opacity-60" />
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 No Wire Dispatches Found
               </h3>
@@ -372,11 +372,11 @@ export const EditorialSectionView: React.FC<EditorialSectionViewProps> = ({
                             loading="lazy"
                             referrerPolicy="no-referrer"
                           />
-                          <div className="absolute top-3 left-3 bg-slate-900/80 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">
+                          <div className="absolute top-3 left-3 bg-slate-900/80 backdrop-blur-xs text-white text-[11px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">
                             {art.category}
                           </div>
                           {art.type === 'fact-check' && (
-                            <div className="absolute top-3 right-3 bg-red-600/90 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider flex items-center gap-1">
+                            <div className="absolute top-3 right-3 bg-red-600/90 backdrop-blur-xs text-white text-[11px] font-bold px-2 py-0.5 rounded uppercase tracking-wider flex items-center gap-1">
                               <AlertTriangle className="w-3 h-3" />
                               <span>Fact Check Audit</span>
                             </div>
@@ -440,7 +440,7 @@ export const EditorialSectionView: React.FC<EditorialSectionViewProps> = ({
             </div>
           ) : (
             <div className="p-10 rounded-xl bg-stone-50 dark:bg-slate-900 border border-stone-200 dark:border-slate-800 text-center space-y-3">
-              <BookOpen className="w-8 h-8 text-slate-400 mx-auto opacity-60" />
+              <BookOpen className="w-8 h-8 text-slate-500 dark:text-slate-400 mx-auto opacity-60" />
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 No Published Articles Found
               </h3>

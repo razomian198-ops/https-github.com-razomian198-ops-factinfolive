@@ -56,14 +56,14 @@ export const LiveSportsCenter: React.FC<LiveSportsCenterProps> = ({
       {/* Header bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-stone-200 dark:border-slate-800 gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 flex items-center justify-center text-blue-600 dark:text-blue-400">
+          <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 flex items-center justify-center text-blue-700 dark:text-blue-300">
             <Trophy className="w-4 h-4" />
           </div>
           <div>
             <h2 className="text-xl font-bold font-editorial text-slate-950 dark:text-white flex items-center gap-2">
               <span>{t.liveSportsCenter}</span>
               {liveCount > 0 && (
-                <span className="text-xs font-sans font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded">
+                <span className="text-xs font-sans font-medium text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded">
                   {liveCount} Live
                 </span>
               )}
@@ -80,7 +80,7 @@ export const LiveSportsCenter: React.FC<LiveSportsCenterProps> = ({
         <div className="flex items-center gap-1 p-1 bg-stone-100 dark:bg-slate-800 rounded-lg self-start sm:self-auto overflow-x-auto max-w-full">
           <button
             onClick={() => setActiveTab('live')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3 min-h-11 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'live'
                 ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-semibold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -91,7 +91,7 @@ export const LiveSportsCenter: React.FC<LiveSportsCenterProps> = ({
           </button>
           <button
             onClick={() => setActiveTab('upcoming')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3 min-h-11 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'upcoming'
                 ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-semibold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -102,7 +102,7 @@ export const LiveSportsCenter: React.FC<LiveSportsCenterProps> = ({
           </button>
           <button
             onClick={() => setActiveTab('results')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3 min-h-11 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'results'
                 ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-semibold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -113,7 +113,7 @@ export const LiveSportsCenter: React.FC<LiveSportsCenterProps> = ({
           </button>
           <button
             onClick={() => setActiveTab('standings')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3 min-h-11 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'standings'
                 ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-semibold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -126,13 +126,13 @@ export const LiveSportsCenter: React.FC<LiveSportsCenterProps> = ({
       </div>
 
       {/* Sport Category Pills/Filters */}
-      <div className="flex items-center gap-2 py-3 overflow-x-auto scrollbar-none border-b border-stone-100 dark:border-slate-800/80">
+      <div className="flex flex-wrap items-center gap-2 py-3 border-b border-stone-100 dark:border-slate-800/80">
         <span className="text-xs text-slate-500 font-medium shrink-0 mr-1">{t.selectSport}:</span>
         {sportsList.map((sport) => (
           <button
             key={sport.id}
             onClick={() => setSelectedSport(sport.id)}
-            className={`px-2.5 py-1 text-xs rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+            className={`px-3 min-h-11 text-sm rounded-md transition-colors cursor-pointer whitespace-nowrap ${
               selectedSport === sport.id
                 ? 'bg-slate-900 dark:bg-stone-100 text-white dark:text-slate-900 font-medium'
                 : 'text-slate-600 dark:text-slate-400 hover:bg-stone-100 dark:hover:bg-slate-800'
@@ -157,7 +157,7 @@ export const LiveSportsCenter: React.FC<LiveSportsCenterProps> = ({
                     {/* Fixture Header */}
                     <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-3">
                       <div className="flex items-center gap-2 font-medium">
-                        <span className="text-blue-600 dark:text-blue-400 uppercase tracking-wider text-[11px]">
+                        <span className="text-blue-700 dark:text-blue-300 uppercase tracking-wider text-[11px]">
                           {fixture.sport}
                         </span>
                         <span aria-hidden="true">·</span>
@@ -165,17 +165,17 @@ export const LiveSportsCenter: React.FC<LiveSportsCenterProps> = ({
                         {fixture.round && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="text-slate-400">{fixture.round}</span>
+                            <span className="text-slate-500 dark:text-slate-400">{fixture.round}</span>
                           </>
                         )}
                       </div>
 
                       {/* Status / Clock */}
                       {fixture.status === 'live' && (
-                        <div className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400 font-semibold font-tabular">
+                        <div className="flex items-center gap-1.5 text-blue-700 dark:text-blue-300 font-semibold font-tabular">
                           <span className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400 animate-pulse" />
                           <span>{fixture.minute || 'LIVE'}</span>
-                          {fixture.period && <span className="text-[10px] text-slate-400 font-normal">({fixture.period})</span>}
+                          {fixture.period && <span className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">({fixture.period})</span>}
                         </div>
                       )}
                       {fixture.status === 'upcoming' && (
@@ -226,7 +226,7 @@ export const LiveSportsCenter: React.FC<LiveSportsCenterProps> = ({
                   {/* Footer / Venue */}
                   <div className="pt-3 mt-2 border-t border-stone-200/60 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
                     <div className="flex items-center gap-1 truncate max-w-[200px]">
-                      <MapPin className="w-3 h-3 shrink-0 text-slate-400" />
+                      <MapPin className="w-3 h-3 shrink-0 text-slate-500 dark:text-slate-400" />
                       <span className="truncate">{fixture.venue || 'Confirmed Venue'}</span>
                     </div>
                     {fixture.officialSourceUrl && (
@@ -234,7 +234,7 @@ export const LiveSportsCenter: React.FC<LiveSportsCenterProps> = ({
                         href={fixture.officialSourceUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5 shrink-0"
+                        className="text-blue-700 dark:text-blue-300 hover:underline flex items-center gap-0.5 shrink-0"
                       >
                         <span>Official Match Center</span>
                         <ExternalLink className="w-2.5 h-2.5" />
@@ -246,7 +246,7 @@ export const LiveSportsCenter: React.FC<LiveSportsCenterProps> = ({
             </div>
           ) : (
             <div className="text-center py-10 px-4 bg-stone-50 dark:bg-slate-950/50 rounded-lg border border-dashed border-stone-200 dark:border-slate-800">
-              <Trophy className="w-8 h-8 text-slate-400 mx-auto mb-2 opacity-50" />
+              <Trophy className="w-8 h-8 text-slate-500 dark:text-slate-400 mx-auto mb-2 opacity-50" />
               <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">{t.noData}</h3>
               <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
                 {activeTab === 'live'
@@ -256,7 +256,7 @@ export const LiveSportsCenter: React.FC<LiveSportsCenterProps> = ({
               {activeTab === 'live' && (
                 <button
                   onClick={() => setActiveTab('upcoming')}
-                  className="mt-3 px-3 py-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 rounded-md hover:bg-blue-100 transition-colors cursor-pointer inline-flex items-center gap-1"
+                  className="mt-3 px-3 min-h-11 text-sm font-medium text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 rounded-md hover:bg-blue-100 transition-colors cursor-pointer inline-flex items-center gap-1"
                 >
                   <span>View Upcoming Schedule</span>
                   <ChevronRight className="w-3.5 h-3.5" />

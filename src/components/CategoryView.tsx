@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Newspaper, Trophy, ExternalLink, ChevronRight, AlertCircle, Loader2 } from 'lucide-react';
 import { CATEGORIES, CategoryDef, getCategoryById, getRelatedCategories } from '../data/categories.ts';
 import { NewsItem, SportsFixture, SportsStanding } from '../../server/services/types.ts';
+import { NewsCard } from './NewsCard.tsx';
+import { NewsGridSkeleton } from './Skeletons.tsx';
 import { SupportedLanguage, TRANSLATIONS } from '../i18n/translations.ts';
 
 interface CategoryViewProps {
@@ -27,6 +29,9 @@ export const CategoryView: React.FC<CategoryViewProps> = ({
   const [news, setNews] = useState<NewsItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [sort, setSort] = useState<'newest' | 'source'>('newest');
+  const [visibleCount, setVisibleCount] = useState(12);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const categoryDef: CategoryDef =
     getCategoryById(categoryId) || {
@@ -42,6 +47,8 @@ export const CategoryView: React.FC<CategoryViewProps> = ({
     setLoading(true);
     setLoadError(false);
     setNews([]);
+    setVisibleCount(12);
+    setSort('newest');
 
     fetch(`/api/news?category=${encodeURIComponent(categoryDef.id)}&limit=60`)
       .then((res) => {
@@ -64,7 +71,7 @@ export const CategoryView: React.FC<CategoryViewProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [categoryId]);
+  }, [categoryId, reloadKey]);
 
   // If this is a sports category, filter relevant fixtures and standings
   const isSportsHub = categoryDef.id === 'sports';
@@ -80,6 +87,12 @@ export const CategoryView: React.FC<CategoryViewProps> = ({
     ? allStandings.filter((s) => s.sport === categoryDef.sportKey)
     : [];
   const related = getRelatedCategories(categoryDef.id, 6);
+  const sortedNews =
+    sort === 'source'
+      ? [...news].sort((a, b) => a.publisher.localeCompare(b.publisher) || +new Date(b.publishedAt) - +new Date(a.publishedAt))
+      : categoryDef.id === 'trending'
+      ? news
+      : [...news].sort((a, b) => +new Date(b.publishedAt) - +new Date(a.publishedAt));
 
   return (
     <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8 animate-fade-in">
@@ -87,7 +100,7 @@ export const CategoryView: React.FC<CategoryViewProps> = ({
       <div>
         <button
           onClick={onBackToHome}
-          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+          className="inline-flex items-center gap-1.5 min-h-11 text-sm font-semibold text-blue-700 dark:text-blue-300 hover:underline cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Front Page</span>
@@ -96,10 +109,10 @@ export const CategoryView: React.FC<CategoryViewProps> = ({
 
       {/* Category Header */}
       <div className="border-b border-stone-200 dark:border-slate-800 pb-6">
-        <div className="text-xs uppercase font-semibold text-blue-600 dark:text-blue-400 tracking-wider mb-2">
+        <div className="text-xs uppercase font-semibold text-blue-700 dark:text-blue-300 tracking-wider mb-2">
           Departmental Intelligence · {categoryDef.group.toUpperCase()}
         </div>
-        <h1 className="text-3xl sm:text-4xl font-bold font-editorial text-slate-950 dark:text-white mb-3">
+        <h1 className="text-2xl sm:text-4xl font-bold font-editorial text-slate-950 dark:text-white mb-3">
           {categoryDef.name}
         </h1>
         <p className="text-base text-slate-600 dark:text-slate-300 max-w-3xl font-sans leading-relaxed">
@@ -124,7 +137,7 @@ export const CategoryView: React.FC<CategoryViewProps> = ({
                 className="p-4 rounded-lg bg-white dark:bg-slate-950 border border-stone-200 dark:border-slate-800 text-xs flex justify-between items-center"
               >
                 <div>
-                  <div className="text-slate-400 mb-1 text-[11px] uppercase tracking-wide">
+                  <div className="text-slate-500 dark:text-slate-400 mb-1 text-[11px] uppercase tracking-wide">
                     {fix.competition} · {fix.status.toUpperCase()}
                   </div>
                   <div className="font-semibold text-sm text-slate-900 dark:text-white">
@@ -152,69 +165,56 @@ export const CategoryView: React.FC<CategoryViewProps> = ({
 
       {/* Dispatches Feed */}
       <div>
-        <h2 className="text-xl font-bold font-editorial text-slate-950 dark:text-white mb-4">
-          Latest Verified Coverage
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h2 className="text-xl font-bold font-editorial text-slate-950 dark:text-white">
+            Latest Verified Coverage
+            {!loading && news.length > 0 && (
+              <span className="ms-2 text-sm font-normal text-slate-600 dark:text-slate-400">({news.length})</span>
+            )}
+          </h2>
+          {!loading && news.length > 1 && categoryDef.id !== 'trending' && (
+            <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+              <span>Sort</span>
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as 'newest' | 'source')}
+                className="min-h-11 px-3 rounded-lg border border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-stone-100 text-sm"
+              >
+                <option value="newest">Newest first</option>
+                <option value="source">Source A–Z</option>
+              </select>
+            </label>
+          )}
+        </div>
 
         {loading ? (
-          <div className="flex items-center justify-center py-20 text-slate-400">
-            <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-          </div>
+          <NewsGridSkeleton count={6} />
         ) : news.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {news.map((item, idx) => (
-              <article
-                key={`${item.id}-${idx}`}
-                className="bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-xl overflow-hidden p-5 flex flex-col justify-between hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
-              >
-                <div>
-                  <div className="flex items-center gap-2 text-xs text-slate-500 mb-2">
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">{item.publisher}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-tabular">
-                      {new Date(item.publishedAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
-                    </span>
-                  </div>
-                  <h3
-                    onClick={() => onOpenArticle(item)}
-                    className="text-base sm:text-lg font-bold font-editorial text-slate-950 dark:text-white leading-snug hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer transition-colors mb-3"
-                  >
-                    {item.title}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-sans line-clamp-3">
-                    {item.summary}
-                  </p>
-                </div>
-
-                <div className="pt-4 mt-4 border-t border-stone-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                  <button
-                    onClick={() => onOpenArticle(item)}
-                    className="text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer inline-flex items-center gap-1"
-                  >
-                    <span>Read Analysis</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center gap-1"
-                  >
-                    <span>Original</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                </div>
-              </article>
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+              {sortedNews.slice(0, visibleCount).map((item) => (
+                <NewsCard key={item.id} item={item} onOpenArticle={onOpenArticle} />
+              ))}
+            </div>
+            {visibleCount < sortedNews.length && (
+              <div className="text-center pt-6">
+                <button
+                  onClick={() => setVisibleCount((c) => c + 12)}
+                  className="px-6 min-h-11 bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 text-slate-900 dark:text-stone-200 text-sm font-semibold rounded-lg hover:bg-stone-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  Load more ({sortedNews.length - visibleCount} remaining)
+                </button>
+              </div>
+            )}
+          </>
         ) : (
           /* Empty / limitation explanation */
           <div className="p-8 rounded-xl bg-stone-50 dark:bg-slate-900 border border-stone-200 dark:border-slate-800 text-center space-y-3">
-            <AlertCircle className="w-8 h-8 text-slate-400 mx-auto opacity-60" />
+            <AlertCircle className="w-8 h-8 text-slate-500 dark:text-slate-400 mx-auto opacity-60" />
             <h3 className="text-base font-bold text-slate-900 dark:text-white">
               {loadError ? 'The news service could not be reached' : `No verified dispatches in ${categoryDef.name} right now`}
             </h3>
-            <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto leading-relaxed">
+            <p className="text-sm text-slate-600 dark:text-slate-300 max-w-lg mx-auto leading-relaxed">
               {loadError
                 ? 'Please try again in a moment.'
                 : 'In accordance with our anti-fabrication editorial policy, FactInfoLive does not generate synthetic reports when none of our source feeds currently carry a story for this department. Try a related department or the latest world news.'}
@@ -222,10 +222,18 @@ export const CategoryView: React.FC<CategoryViewProps> = ({
             <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
               <button
                 onClick={() => (onSelectCategory ? onSelectCategory('world') : onBackToHome())}
-                className="px-4 py-2 bg-slate-900 dark:bg-stone-100 text-white dark:text-slate-900 rounded-lg text-xs font-semibold hover:bg-slate-800 transition-colors cursor-pointer"
+                className="px-4 min-h-11 bg-slate-900 dark:bg-stone-100 text-white dark:text-slate-900 rounded-lg text-sm font-semibold hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Latest World News
               </button>
+              {loadError && (
+                <button
+                  onClick={() => setReloadKey((k) => k + 1)}
+                  className="px-4 min-h-11 border border-stone-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg text-sm font-semibold cursor-pointer"
+                >
+                  Try again
+                </button>
+              )}
               {onSelectCategory &&
                 related
                   .filter((r) => r.id !== 'world')
@@ -233,7 +241,7 @@ export const CategoryView: React.FC<CategoryViewProps> = ({
                     <button
                       key={r.id}
                       onClick={() => onSelectCategory(r.id)}
-                      className="px-3 py-2 border border-stone-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-medium hover:border-blue-500 transition-colors cursor-pointer"
+                      className="px-3 min-h-11 border border-stone-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-sm font-medium hover:border-blue-500 transition-colors cursor-pointer"
                     >
                       {r.name}
                     </button>
