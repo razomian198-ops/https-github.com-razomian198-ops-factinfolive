@@ -24,6 +24,8 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ currentLanguage, art
   const t = TRANSLATIONS[currentLanguage];
   const [copied, setCopied] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => setImgFailed(false), [article?.id]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -97,13 +99,14 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ currentLanguage, art
         {/* Modal Body */}
         <div className="p-6 sm:p-8 space-y-6 max-h-[75vh] overflow-y-auto">
           {/* Article Image if present */}
-          {article.imageUrl && (
+          {article.imageUrl && !imgFailed && (
             <div className="rounded-xl overflow-hidden aspect-video relative bg-stone-100 dark:bg-slate-950">
               <img
                 src={article.imageUrl}
                 alt={article.title}
                 className="w-full h-full object-cover"
                 referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
               />
               {article.imageAttribution && (
                 <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 to-transparent p-2.5 text-[11px] text-stone-200">

@@ -12,7 +12,7 @@ interface LeadStoryProps {
 export const LeadStory: React.FC<LeadStoryProps> = ({ story, onOpenArticle, onOpenSummary, leadImageOverride }) => {
   const [imageFailed, setImageFailed] = useState(false);
 
-  const imageUrl = leadImageOverride || story.imageUrl || '/src/assets/images/hero_editorial_world_1792529244145.jpg';
+  const imageUrl = leadImageOverride || story.imageUrl || '';
 
   const formatTime = (isoString: string) => {
     try {
@@ -105,7 +105,7 @@ export const LeadStory: React.FC<LeadStoryProps> = ({ story, onOpenArticle, onOp
 
         {/* Right Column: Visual Presentation (5 cols) */}
         <div className="lg:col-span-5 relative bg-stone-100 dark:bg-slate-950 min-h-[260px] sm:min-h-[340px] flex items-center justify-center overflow-hidden">
-          {!imageFailed ? (
+          {imageUrl && !imageFailed ? (
             <img
               src={imageUrl}
               alt={story.title}
@@ -118,7 +118,7 @@ export const LeadStory: React.FC<LeadStoryProps> = ({ story, onOpenArticle, onOp
             <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-gradient-to-br from-slate-100 to-stone-200 dark:from-slate-900 dark:to-slate-950 text-slate-400">
               <ImageIcon className="w-12 h-12 mb-2 stroke-1" />
               <span className="text-xs font-serif italic text-center max-w-xs text-slate-500">
-                Editorial wire photography: {story.publisher}
+                {story.publisher}
               </span>
             </div>
           )}

@@ -191,7 +191,8 @@ export default function App() {
     );
   }
 
-  const leadStory = news.length > 0 ? news[0] : null;
+  // Prefer a lead story that has a real photo from its source; fall back to the newest item.
+  const leadStory = news.length > 0 ? news.slice(0, 8).find((n) => n.imageUrl) || news[0] : null;
 
   return (
     <div className="min-h-screen bg-stone-50 dark:bg-slate-950 text-slate-900 dark:text-stone-100 flex flex-col font-sans transition-colors duration-200">
@@ -313,7 +314,6 @@ export default function App() {
                 story={leadStory}
                 onOpenArticle={(story) => setSelectedArticle(story)}
                 onOpenSummary={(story) => setSelectedSummaryStory(story)}
-                leadImageOverride="/src/assets/images/hero_editorial_world_1792529244145.jpg"
               />
             )}
 
