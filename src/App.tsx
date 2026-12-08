@@ -26,6 +26,7 @@ import {
   EditorialArticle
 } from '../server/services/types.ts';
 import { SupportedLanguage } from './i18n/translations.ts';
+import { getCategoryById, resolveCategoryId } from './data/categories.ts';
 import { Loader2 } from 'lucide-react';
 
 const EDITORIAL_SECTIONS = [
@@ -40,10 +41,29 @@ const EDITORIAL_SECTIONS = [
   'guides-faqs',
 ];
 
+/** URL path -> category/section id (null = not a category path). */
+function categoryFromPath(pathname: string): string | null {
+  const seg = pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+  if (!seg) return 'home';
+  if (EDITORIAL_SECTIONS.includes(seg)) return seg;
+  const id = resolveCategoryId(seg);
+  if (!id) return null;
+  return id === 'explainers' ? 'deep-explainers' : id;
+}
+
+/** Section/category id -> pretty URL path. */
+function pathForCategory(cat: string): string {
+  if (cat === 'home') return '/';
+  if (EDITORIAL_SECTIONS.includes(cat)) return `/${cat}`;
+  return `/${getCategoryById(cat)?.slug || cat}`;
+}
+
 export default function App() {
   const [currentLanguage, setCurrentLanguage] = useState<SupportedLanguage>('en');
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
-  const [activeCategory, setActiveCategory] = useState<string>('home');
+  const [activeCategory, setActiveCategory] = useState<string>(() =>
+    typeof window !== 'undefined' ? categoryFromPath(window.location.pathname) || 'home' : 'home'
+  );
   const [news, setNews] = useState<NewsItem[]>([]);
   const [breakingNews, setBreakingNews] = useState<NewsItem[]>([]);
   const [fixtures, setFixtures] = useState<SportsFixture[]>([]);
@@ -81,6 +101,11 @@ export default function App() {
   useEffect(() => {
     const handlePopState = () => {
       setIsAdminRoute(window.location.pathname.startsWith('/admin'));
+      const cat = categoryFromPath(window.location.pathname);
+      if (cat) {
+        setSelectedBlogSlug(null);
+        setActiveCategory(cat);
+      }
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -191,6 +216,20 @@ export default function App() {
     );
   }
 
+  // Single navigation entry point for every category link (header, footer, topic directory, empty states)
+  const navigateCategory = (cat: string) => {
+    setSelectedBlogSlug(null);
+    if (cat === 'all-topics') {
+      setIsAllTopicsOpen(true);
+      return;
+    }
+    const target = cat === 'explainers' ? 'deep-explainers' : cat === 'all' ? 'home' : cat;
+    setActiveCategory(target);
+    const path = pathForCategory(target);
+    if (window.location.pathname !== path) window.history.pushState({}, '', path);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   // Prefer a lead story that has a real photo from its source; fall back to the newest item.
   const leadStory = news.length > 0 ? news.slice(0, 8).find((n) => n.imageUrl) || news[0] : null;
 
@@ -204,15 +243,7 @@ export default function App() {
         onThemeToggle={() => setIsDarkMode(!isDarkMode)}
         breakingNews={breakingNews}
         activeCategory={activeCategory}
-        onSelectCategory={(cat) => {
-          setSelectedBlogSlug(null);
-          if (cat === 'all-topics') {
-            setIsAllTopicsOpen(true);
-          } else {
-            setActiveCategory(cat);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }
-        }}
+        onSelectCategory={navigateCategory}
         onOpenSearch={() => setIsSearchOpen(true)}
         onOpenStatusModal={() => setIsStatusModalOpen(true)}
         onOpenArticle={(item) => setSelectedArticle(item)}
@@ -264,7 +295,7 @@ export default function App() {
           <EditorialSectionView
             currentLanguage={currentLanguage}
             sectionType={activeCategory}
-            onBackToHome={() => setActiveCategory('home')}
+            onBackToHome={() => navigateCategory('home')}
             onOpenArticleBySlug={(slug) => {
               setSelectedBlogSlug(slug);
               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -293,15 +324,16 @@ export default function App() {
           /* Editorial Policy & Standards View */
           <EditorialPolicyView
             currentLanguage={currentLanguage}
-            onBackToHome={() => setActiveCategory('home')}
+            onBackToHome={() => navigateCategory('home')}
           />
         ) : activeCategory !== 'home' ? (
           /* Reusable Category Page for any of the 42 categories */
           <CategoryView
             currentLanguage={currentLanguage}
             categoryId={activeCategory}
-            onBackToHome={() => setActiveCategory('home')}
+            onBackToHome={() => navigateCategory('home')}
             onOpenArticle={(item) => setSelectedArticle(item)}
+            onSelectCategory={navigateCategory}
             allFixtures={fixtures}
             allStandings={standings}
           />
@@ -352,7 +384,7 @@ export default function App() {
                   </h2>
                 </div>
                 <button
-                  onClick={() => setActiveCategory('deep-explainers')}
+                  onClick={() => navigateCategory('deep-explainers')}
                   className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                 >
                   Explore Deep Explainers →
@@ -407,11 +439,7 @@ export default function App() {
       {/* Broadsheet Footer */}
       <Footer
         currentLanguage={currentLanguage}
-        onSelectCategory={(cat) => {
-          setSelectedBlogSlug(null);
-          setActiveCategory(cat);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        onSelectCategory={navigateCategory}
         onOpenStatusModal={() => setIsStatusModalOpen(true)}
         onOpenAdminDashboard={() => {
           window.history.pushState({}, '', '/admin');
@@ -452,11 +480,7 @@ export default function App() {
         currentLanguage={currentLanguage}
         isOpen={isAllTopicsOpen}
         onClose={() => setIsAllTopicsOpen(false)}
-        onSelectCategory={(catId) => {
-          setSelectedBlogSlug(null);
-          setActiveCategory(catId);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        onSelectCategory={navigateCategory}
       />
 
       <EditorialAdminModal
